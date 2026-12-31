@@ -16,7 +16,15 @@ const IMAGES: [&str; 5] = ["image/png", "image/webp", "image/jpeg", "image/gif",
 pub(crate) fn format_key(mime: &str) -> &str { if TEXT_NAMES.contains(&mime) { TEXT } else { mime } }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u8)]
 pub enum Kind { Text, RichText, Link, Code, Color, Image, Files }
+
+impl Kind {
+    pub(crate) fn from_number(n: u8) -> Kind {
+        [Kind::Text, Kind::RichText, Kind::Link, Kind::Code, Kind::Color, Kind::Image, Kind::Files]
+            .into_iter().find(|k| *k as u8 == n).unwrap_or(Kind::Text)
+    }
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Content { pub formats: Vec<(String, Vec<u8>)> }

@@ -9,3 +9,6 @@ license = "GPL-3.0-or-later"
 
 [profile.release]
 lto = "thin"
+
+[profile.dev.package."*"]
+opt-level = 2
