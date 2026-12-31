@@ -17,6 +17,14 @@ class Kep:
     def items(self): return [dict(zip(('id', 'kind', 'preview', 'size', 'pinned', 'width'), i)) for i in self.ask('Items')]
     def previews(self): return [i['preview'] for i in self.items()]
     def has(self, text): return wait(lambda: text in self.previews(), f'{text!r} recorded')
+    def state(self): return dict(self.ask('State'))
+    def until(self, what, limit=5, **want):
+        def ok():
+            s = self.state(); return s if all((v(s[k]) if callable(v) else s[k] == v) for k, v in want.items()) else None
+        try: return wait(ok, what, limit)
+        except AssertionError as e: raise AssertionError(f'{e}; state {self.state()}')
+    def open(self):
+        press(SUPER, ord('v')); return self.until('popup open', visible='true', active='true')
     def cpu(self):
         f = open(f'/proc/{self.p.pid}/stat').read().split(); return (int(f[13]) + int(f[14])) / os.sysconf('SC_CLK_TCK')
     def stop(self): self.p.kill(); self.p.wait(); time.sleep(.2)
@@ -27,3 +35,11 @@ def on_disk(needle):
         for n in names:
             if needle.encode() in open(f'{d}/{n}', 'rb').read(): found.append(n)
     return found
+
+def png(w, h, seed=0):
+    import struct, zlib
+    chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + chunk(b'IDAT', zlib.compress(b''.join(b'\0' + bytes([seed * 40 % 256, 80, 90]) * w for _ in range(h)))) + chunk(b'IEND', b'')
+
+def typed(text):
+    for c in text: press(ord(c))

@@ -48,6 +48,8 @@ pub type Result<T> = std::result::Result<T, Error>;
 pub struct Item {
     pub id: i64, pub kind: Kind, pub preview: String, pub size: u64, pub used_at: i64, pub pinned: bool,
     pub source_app: Option<String>, pub width: u32, pub height: u32,
+    /// Higher means used more recently.
+    pub seq: i64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -140,18 +142,18 @@ impl Store {
             tx.execute("INSERT INTO formats VALUES(?,?,?,?,?)", params![id, i as i64, mime, data, file])?;
         }
         tx.commit()?;
-        if let Some((png, ..)) = thumb { write_private(&self.thumb_path(id), &png)? }
+        if let Some((png, ..)) = thumb { write_private(&thumbnail_path(&self.dir, id), &png)? }
         self.enforce_limits(id)?;
         Ok(id)
     }
 
     /// Pinned first, then the most recently used.
     pub fn items(&self) -> Result<Vec<Item>> {
-        let mut q = self.db.prepare_cached("SELECT id,kind,preview,size,used_at,pinned,source,width,height FROM items
+        let mut q = self.db.prepare_cached("SELECT id,kind,preview,size,used_at,pinned,source,width,height,seq FROM items
                                             WHERE deleted=0 ORDER BY pinned DESC, seq DESC")?;
         let rows = q.query_map([], |r| Ok(Item {
             id: r.get(0)?, kind: Kind::from_number(r.get(1)?), preview: r.get(2)?, size: r.get::<_, i64>(3)? as u64,
-            used_at: r.get(4)?, pinned: r.get(5)?, source_app: r.get(6)?, width: r.get(7)?, height: r.get(8)?,
+            used_at: r.get(4)?, pinned: r.get(5)?, source_app: r.get(6)?, width: r.get(7)?, height: r.get(8)?, seq: r.get(9)?,
         }))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
@@ -179,7 +181,7 @@ impl Store {
         Ok(Content { formats })
     }
 
-    pub fn thumbnail(&self, id: i64) -> Option<PathBuf> { Some(self.thumb_path(id)).filter(|p| p.exists()) }
+    pub fn thumbnail(&self, id: i64) -> Option<PathBuf> { Some(thumbnail_path(&self.dir, id)).filter(|p| p.exists()) }
 
     pub fn touch(&mut self, id: i64, now: i64) -> Result<()> {
         self.db.execute("UPDATE items SET used_at=?, deleted=0, seq=(SELECT MAX(seq)+1 FROM items) WHERE id=?", [now, id])?;
@@ -240,14 +242,16 @@ impl Store {
         }
         tx.commit()?;
         for f in unused { remove_if_there(&self.dir.join("files").join(f))? }
-        for id in ids { remove_if_there(&self.thumb_path(id))? }
+        for id in ids { remove_if_there(&thumbnail_path(&self.dir, id))? }
         // Otherwise removed content would stay readable in the log file.
         self.db.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(()))?;
         Ok(())
     }
 
-    fn thumb_path(&self, id: i64) -> PathBuf { self.dir.join("thumbs").join(format!("{id}.png")) }
 }
+
+/// Where an image item's thumbnail is, if it has one.
+pub fn thumbnail_path(dir: &Path, id: i64) -> PathBuf { dir.join("thumbs").join(format!("{id}.png")) }
 
 fn make_dir(d: &Path) -> std::io::Result<()> {
     fs::DirBuilder::new().recursive(true).mode(0o700).create(d)?;

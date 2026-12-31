@@ -1,13 +1,22 @@
 use image::{ImageError, ImageFormat, ImageReader};
 use std::io::Cursor;
 
-/// A PNG that fits in `max` x `max`, and the original size. Slow for large images: not for the UI thread.
-pub fn make_thumbnail(bytes: &[u8], max: u32) -> Result<(Vec<u8>, u32, u32), ImageError> {
+/// Pixels ready to draw: 8-bit RGBA, no padding.
+pub struct Pixels { pub width: u32, pub height: u32, pub rgba: Vec<u8> }
+
+/// The image made to fit in `max` x `max`, and its original size. Slow for large images: not for the UI thread.
+pub fn decode_scaled(bytes: &[u8], max: u32) -> Result<(Pixels, u32, u32), ImageError> {
     let img = ImageReader::new(Cursor::new(bytes)).with_guessed_format()?.decode()?;
     let (w, h) = (img.width(), img.height());
-    let small = if w > max || h > max { img.thumbnail(max, max) } else { img };
+    let small = if w > max || h > max { img.thumbnail(max, max) } else { img }.to_rgba8();
+    Ok((Pixels { width: small.width(), height: small.height(), rgba: small.into_raw() }, w, h))
+}
+
+/// The same as a PNG file.
+pub fn make_thumbnail(bytes: &[u8], max: u32) -> Result<(Vec<u8>, u32, u32), ImageError> {
+    let (p, w, h) = decode_scaled(bytes, max)?;
     let mut out = Cursor::new(vec![]);
-    small.to_rgba8().write_to(&mut out, ImageFormat::Png)?;
+    image::write_buffer_with_format(&mut out, &p.rgba, p.width, p.height, image::ExtendedColorType::Rgba8, ImageFormat::Png)?;
     Ok((out.into_inner(), w, h))
 }
 

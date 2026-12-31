@@ -7,6 +7,7 @@ import Shell from 'gi://Shell';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {ClipboardWatcher} from './clipboard.js';
+import {Paster} from './paste.js';
 import {PopupPlacer} from './window.js';
 
 const APP = 'io.github.kep.Kep';
@@ -19,6 +20,7 @@ const XML = `<node><interface name="${IFACE}">
 <method name="Read"><arg type="t" direction="in"/><arg type="s" direction="in"/><arg type="h" direction="in"/></method>
 <method name="Current"><arg type="t" direction="out"/><arg type="as" direction="out"/><arg type="s" direction="out"/><arg type="b" direction="out"/></method>
 <method name="WindowReady"/>
+<method name="Paste"><arg type="s" direction="out"/></method>
 <property name="Version" type="u" access="read"/>
 </interface></node>`;
 const DBUS = ['org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus'];
@@ -32,11 +34,13 @@ export default class KepExtension extends Extension {
             (_c, _n, owner) => this._appAppeared(owner), () => { this._app = null; this._appPid = 0; });
         this._clipboard = new ClipboardWatcher((...change) =>
             this._emit('ClipboardChanged', new GLib.Variant('(tassb)', change)));
+        const settings = this.getSettings();
         this._placer = new PopupPlacer();
+        this._paster = new Paster(settings);
         this._dbus = Gio.DBusExportedObject.wrapJSObject(XML, this);
         this._dbus.export(Gio.DBus.session, PATH);
         this._name = Gio.bus_own_name(Gio.BusType.SESSION, NAME, Gio.BusNameOwnerFlags.NONE, null, null, null);
-        Main.wm.addKeybinding('open-history', this.getSettings(), Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+        Main.wm.addKeybinding('open-history', settings, Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
             Shell.ActionMode.NORMAL, () => this._show());
         if (GLib.getenv('KEP_TEST')) {
             import('./testing.js').then(m => { if (this._dbus) this._testing = new m.Testing(this); })
@@ -49,11 +53,12 @@ export default class KepExtension extends Extension {
         Main.wm.removeKeybinding('open-history');
         this._testing?.destroy();
         this._placer.destroy();
+        this._paster.destroy();
         this._clipboard.destroy();
         this._dbus.unexport();
         Gio.bus_unown_name(this._name);
         Gio.bus_unwatch_name(this._watch);
-        this._testing = this._placer = this._clipboard = this._dbus = this._app = null;
+        this._testing = this._placer = this._paster = this._clipboard = this._dbus = this._app = null;
     }
 
     get Version() { return 1; }
@@ -77,8 +82,17 @@ export default class KepExtension extends Extension {
 
     WindowReadyAsync(_args, invocation) {
         if (!this._allowed(invocation)) return;
-        this._placer.expect(this._appPid);
+        this._expectPopup();
         invocation.return_value(null);
+    }
+
+    PasteAsync(_args, invocation) {
+        if (this._allowed(invocation)) this._paster.paste(result => invocation.return_value(new GLib.Variant('(s)', [result])));
+    }
+
+    _expectPopup() {
+        this._paster.remember(this._appPid);
+        this._placer.expect(this._appPid);
     }
 
     _show() {
@@ -92,7 +106,10 @@ export default class KepExtension extends Extension {
             });
     }
 
-    _emitShow() { this._emit('ShowRequested', new GLib.Variant('(x)', [this.requestedAt])); }
+    _emitShow() {
+        this._expectPopup();
+        this._emit('ShowRequested', new GLib.Variant('(x)', [this.requestedAt]));
+    }
 
     _appAppeared(owner) {
         this._app = owner;

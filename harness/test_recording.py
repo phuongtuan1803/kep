@@ -74,5 +74,6 @@ def test_a_full_disk_is_told_and_old_items_still_open():
     path = os.environ['OUT'] + '/fill.png'; open(path, 'wb').write(png(10, 10) + os.urandom(5_000_000)); client.copy(formats={'image/png': '@' + path})
     wait(lambda: kep.health() == 'DiskFull', 'DiskFull'); assert 'còn chỗ' in kep.previews(); client.copy('vẫn ghi được'); kep.has('vẫn ghi được'); assert kep.health() == 'Ok'
 def test_idle_costs_nothing():
-    time.sleep(1); a = kep.cpu(); time.sleep(12); used = kep.cpu() - a; assert used <= .02, used
+    # Earlier tests may leave a delete waiting for its Undo.
+    time.sleep(7); a = kep.cpu(); time.sleep(12); used = kep.cpu() - a; assert used <= .02, used
 run(globals())

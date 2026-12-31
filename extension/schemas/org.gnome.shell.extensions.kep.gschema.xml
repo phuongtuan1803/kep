@@ -5,5 +5,9 @@
       <default>['&lt;Super&gt;v']</default>
       <summary>Open the clipboard history</summary>
     </key>
+    <key name="terminals" type="as">
+      <default>['org.gnome.Terminal', 'org.gnome.Ptyxis', 'org.gnome.Console', 'kitty', 'Alacritty', 'com.mitchellh.ghostty', 'org.wezfurlong.wezterm', 'foot', 'org.kde.konsole', 'xterm']</default>
+      <summary>App ids that paste with Ctrl+Shift+V</summary>
+    </key>
   </schema>
 </schemalist>

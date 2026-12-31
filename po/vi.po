@@ -1,0 +1,85 @@
+msgid ""
+msgstr ""
+"Language: vi\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Search history"
+msgstr "Tìm trong lịch sử"
+
+msgid "Paste"
+msgstr "Dán"
+
+msgid "Paste as plain text"
+msgstr "Dán không định dạng"
+
+msgid "Large view"
+msgstr "Xem lớn"
+
+msgid "1 item"
+msgstr "1 mục"
+
+msgid "{} items"
+msgstr "{} mục"
+
+msgid "Nothing copied yet. Copy something and it appears here."
+msgstr "Chưa có gì. Hãy copy một nội dung, nó sẽ hiện ở đây."
+
+msgid "No results"
+msgstr "Không tìm thấy"
+
+msgid "now"
+msgstr "vừa xong"
+
+msgid "{} min"
+msgstr "{} phút"
+
+msgid "{} h"
+msgstr "{} giờ"
+
+msgid "yesterday"
+msgstr "hôm qua"
+
+msgid "{} days"
+msgstr "{} ngày"
+
+msgid "Image"
+msgstr "Ảnh"
+
+msgid "missing"
+msgstr "không còn"
+
+msgid "Item deleted"
+msgstr "Đã xoá mục"
+
+msgid "Undo"
+msgstr "Hoàn tác"
+
+msgid "Paused. New copies are not saved."
+msgstr "Đang tạm dừng. Nội dung copy mới không được lưu."
+
+msgid "The Kep extension is not installed. New copies are not saved."
+msgstr "Chưa cài extension của Kep. Nội dung copy mới không được lưu."
+
+msgid "The Kep extension is off. New copies are not saved."
+msgstr "Extension của Kep đang tắt. Nội dung copy mới không được lưu."
+
+msgid "Kep was updated. Log out and in again to finish."
+msgstr "Kep đã được cập nhật. Hãy đăng xuất rồi đăng nhập lại để hoàn tất."
+
+msgid "The disk is full. New copies are not saved."
+msgstr "Ổ đĩa đã đầy. Nội dung copy mới không được lưu."
+
+msgid "The history cannot be used: {}"
+msgstr "Không dùng được lịch sử: {}"
+
+msgid "The last copy was over 50 MB and was not saved."
+msgstr "Nội dung vừa copy lớn hơn 50 MB nên không được lưu."
+
+msgid "The old history was damaged. It was moved to {}"
+msgstr "Lịch sử cũ bị hỏng. Nó đã được chuyển vào {}"
+
+msgid "Ready to paste"
+msgstr "Sẵn sàng để dán"
+
+msgid "The item is on the clipboard. Press Ctrl+V where you want it."
+msgstr "Nội dung đã nằm trong clipboard. Nhấn Ctrl+V ở nơi bạn muốn dán."

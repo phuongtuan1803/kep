@@ -1,0 +1,77 @@
+window.kep { border-radius: 14px; font-size: 14px; }
+.kep * { outline: none; }
+.kep.light { background: #ffffff; color: #161616; }
+.kep.dark { background: #111111; color: #f4f4f4; }
+
+.kep .search { min-height: 59px; padding: 0 24px; }
+.kep .search image { -gtk-icon-size: 18px; margin-right: 14px; opacity: .75; }
+.kep .search text { font-size: 17px; caret-color: currentColor; background: none; color: inherit; }
+.kep .search text > placeholder { color: inherit; opacity: .65; }
+.kep.light .columns { border-top: 1px solid #ececec; }
+.kep.light .texts { border-right: 1px solid #ececec; }
+
+.kep .notice { padding: 9px 24px; font-size: 13px; }
+.kep.light .notice { background: #fdf0d5; color: #4a3200; }
+.kep.dark .notice { background: #3a2d10; color: #ffe2a8; }
+.kep .notice button { background: none; border: none; box-shadow: none; padding: 0 6px; min-height: 0; color: inherit; font-weight: 700; text-decoration: underline; }
+
+.kep listview, .kep scrolledwindow { background: none; color: inherit; }
+.kep listview > row { padding: 0; background: none; color: inherit; }
+.kep .texts listview { padding: 10px; }
+.kep .texts listview > row { padding: 11px 14px; border-radius: 8px; transition: background-color 90ms; }
+.kep.large .texts listview { padding: 0 10px; }
+.kep.large .texts listview > row { padding: 10.5px 12px; }
+.kep.light .texts listview > row:hover { background: #f3f5f4; }
+.kep.dark .texts listview > row:hover { background: #1d1d1d; }
+.kep.light .texts.active listview > row:selected { background: #0f6e56; color: #ffffff; }
+.kep.dark .texts.active listview > row:selected { background: #ffffff; color: #111111; }
+.kep .code { font-family: monospace; font-size: 13.5px; }
+.kep .age { font-size: 12.5px; opacity: .68; }
+.kep row:selected .age { opacity: .9; }
+.kep .pin { -gtk-icon-size: 14px; opacity: .75; }
+.kep .swatch { border-radius: 4px; }
+
+.kep .images { padding: 18px 18px 0 18px; }
+.kep .tile { padding: 0; }
+.kep .picture { border-radius: 8px; }
+.kep.light .picture { background: #f0f0f0; }
+.kep.dark .picture { background: #242424; }
+.kep .caption { padding: 7px 0 14px 0; font-size: 12.5px; opacity: .8; }
+.kep .cells { padding: 0 0 6px 0; }
+.kep.light .tile.selected .picture { box-shadow: 0 0 0 2px #ffffff, 0 0 0 5px #0f6e56; }
+.kep.dark .tile.selected .picture { box-shadow: 0 0 0 3px #ffffff; }
+.kep .tile.selected .caption { opacity: 1; }
+.kep .tile.file { border-radius: 8px; padding: 13px 14px; margin-bottom: 8px; }
+.kep.light .tile.file { background: #f3f3f3; }
+.kep.dark .tile.file { background: #242424; }
+.kep .tile.file .caption { padding: 0; font-size: 14px; opacity: 1; }
+.kep.light .tile.file.selected { background: #0f6e56; color: #ffffff; }
+.kep.dark .tile.file.selected { background: #ffffff; color: #111111; }
+.kep .tile.missing .name { text-decoration: line-through; }
+
+.kep.large .images { padding: 0 4px 0 0; }
+.kep.large .cells { padding: 0 0 4px 0; }
+.kep.large .caption { padding: 0; }
+.kep.large .tile.file { margin: 0; }
+.kep .big { border-radius: 8px; border: 3px solid transparent; margin-bottom: 4px; }
+.kep.light .big { background: #f0f0f0; }
+.kep.dark .big { background: #1c1c1c; }
+.kep.light .images.active .big { border-color: #0f6e56; }
+.kep.dark .images.active .big { border-color: #ffffff; }
+.kep .big .picture { border-radius: 5px; }
+.kep .badge { border-radius: 8px; padding: 8px 12px; margin: 11px; font-size: 13px; }
+.kep.light .badge { background: #ffffff; }
+.kep.dark .badge { background: #111111; }
+.kep .badge .age { margin-left: 10px; }
+.kep .bigname { font-size: 20px; padding: 24px; }
+
+.kep .preview { padding: 20px 24px; }
+.kep.light .preview { background: #ffffff; }
+.kep.dark .preview { background: #111111; }
+.kep .preview label { font-size: 15px; }
+.kep .empty { font-size: 15px; opacity: .7; }
+
+.kep .foot { min-height: 40px; padding: 0 24px; font-size: 12.5px; border-radius: 0 0 14px 14px; }
+.kep.light .foot { background: #f6f6f6; }
+.kep .foot .key { font-weight: 600; margin-right: 4px; }
+.kep .foot .does { opacity: .72; margin-right: 22px; }

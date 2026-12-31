@@ -1,12 +1,13 @@
 //! The running history: records copies, keeps the list and the search index, and knows what is wrong.
 
+use crate::i18n::tr;
 use crate::ids::*;
-use crate::link::{Event, Presence, ShellLink};
-use gtk::{gio, glib};
+use crate::link::{Event, PasteResult, Presence, ShellLink};
+use gtk::{gio, glib, prelude::*};
 use kep_core::content::Content;
 use kep_core::recorder::{Outcome, Recorder};
 use kep_core::search::Index;
-use kep_core::store::{Error, Item, Limits, Opened, Result, Store};
+use kep_core::store::{self, Error, Item, Limits, Opened, Result, Store};
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -25,7 +26,8 @@ pub enum Health {
 
 type Texts = Vec<(i64, String)>;
 /// Returns the search texts of items that are new in the list.
-type Job = Box<dyn FnOnce(&mut Store) -> Result<Texts> + Send>;
+type Change = Box<dyn FnOnce(&mut Store) -> Result<Texts> + Send>;
+enum Job { Change(Change), Look(Box<dyn FnOnce(&Store) + Send>) }
 enum Update { Ready { index: Index, items: Vec<Item>, moved_to: Option<PathBuf> }, Changed(Result<(Texts, Vec<Item>)>), Unusable(Error) }
 
 pub struct Service {
@@ -39,6 +41,7 @@ pub struct Service {
     trouble: RefCell<Option<Health>>,
     paused: Cell<bool>,
     skipped_too_large: Cell<bool>,
+    last_notice: Cell<&'static str>,
     moved_to: RefCell<Option<PathBuf>>,
     pending_deletes: RefCell<HashMap<i64, glib::SourceId>>,
     listeners: RefCell<Vec<Rc<dyn Fn()>>>,
@@ -48,7 +51,7 @@ pub struct Service {
 impl Service {
     pub fn start(bus: &gio::DBusConnection) -> Rc<Service> {
         let limits = Limits::default();
-        let (jobs, updates) = start_worker(glib::user_data_dir().join(DATA_DIR), limits);
+        let (jobs, updates) = start_worker(data_dir(), limits);
         let service = Rc::new_cyclic(|me: &Weak<Service>| {
             let me = me.clone();
             Service {
@@ -57,7 +60,7 @@ impl Service {
                 recorder: RefCell::new(Recorder::new(false)),
                 items: RefCell::default(), index: RefCell::default(),
                 presence: RefCell::new(Presence::Off), trouble: RefCell::default(),
-                paused: Cell::new(false), skipped_too_large: Cell::new(false), moved_to: RefCell::default(),
+                paused: Cell::new(false), skipped_too_large: Cell::new(false), last_notice: Cell::new(""), moved_to: RefCell::default(),
                 pending_deletes: RefCell::default(), listeners: RefCell::default(), show: RefCell::default(),
             }
         });
@@ -115,6 +118,35 @@ impl Service {
         self.submit(move |s| { s.undo_delete(id)?; Ok(search_text(&s.content(id)?).map(|t| (id, t)).into_iter().collect()) });
     }
 
+    /// The item moves to the top of its column.
+    pub fn touch(&self, id: i64) { self.submit(move |s| s.touch(id, glib::real_time() / 1_000_000).map(|()| vec![])) }
+
+    pub async fn content(&self, id: i64) -> Option<Content> {
+        let (tx, rx) = async_channel::bounded(1);
+        self.jobs.send(Job::Look(Box::new(move |s| { let _ = tx.send_blocking(s.content(id).ok()); }))).ok()?;
+        rx.recv().await.ok()?
+    }
+
+    pub fn thumbnail_path(&self, id: i64) -> PathBuf { store::thumbnail_path(&data_dir(), id) }
+
+    /// Kep is about to put this on the clipboard itself.
+    pub fn own_write(&self, content: &Content) { self.recorder.borrow_mut().own_write(content) }
+
+    /// Pastes what is on the clipboard, or tells the user to do it.
+    pub async fn paste(&self) {
+        let result = self.link.paste().await;
+        if result == PasteResult::Pasted { return }
+        self.last_notice.set(match result { PasteResult::KeysHeld => "keys-held", PasteResult::NoWindow => "no-window", _ => "no-extension" });
+        if let Some(app) = gio::Application::default() {
+            let note = gio::Notification::new(tr("Ready to paste"));
+            note.set_body(Some(tr("The item is on the clipboard. Press Ctrl+V where you want it.")));
+            app.send_notification(Some("paste"), &note);
+        }
+    }
+    pub fn last_notice(&self) -> &'static str { self.last_notice.get() }
+
+    pub async fn window_ready(&self) { self.link.window_ready().await }
+
     fn on_event(self: &Rc<Self>, e: Event) {
         match e {
             Event::Copied(a) => { let formats = self.recorder.borrow_mut().announce(a.clone()); self.read(a.serial, formats) }
@@ -146,7 +178,7 @@ impl Service {
 
     fn submit(&self, job: impl FnOnce(&mut Store) -> Result<Texts> + Send + 'static) {
         // Fails only when the history could not be opened, which health() already says.
-        let _ = self.jobs.send(Box::new(job));
+        let _ = self.jobs.send(Job::Change(Box::new(job)));
     }
 
     fn on_update(&self, u: Update) {
@@ -180,6 +212,8 @@ impl Service {
     fn changed(&self) { let all = self.listeners.borrow().clone(); for f in all { f() } }
 }
 
+fn data_dir() -> PathBuf { glib::user_data_dir().join(DATA_DIR) }
+
 fn search_text(c: &Content) -> Option<String> { c.plain_text() }
 
 /// All disk work happens on this one thread, in order.
@@ -202,6 +236,7 @@ fn start_worker(dir: PathBuf, limits: Limits) -> (mpsc::Sender<Job>, async_chann
             Err(e) => { let _ = tx.send_blocking(Update::Unusable(e)); return }
         };
         for job in inbox {
+            let job = match job { Job::Change(c) => c, Job::Look(l) => { l(&store); continue } };
             let result = job(&mut store).and_then(|texts| Ok((texts, store.items()?)));
             if tx.send_blocking(Update::Changed(result)).is_err() { return }
         }

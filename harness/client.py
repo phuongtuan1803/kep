@@ -34,6 +34,11 @@ def activate(app):
             out['ok'] = clip.set_content(Gdk.ContentProvider.new_union(parts))
         if 'state' in cmd:
             out = dict(seen, text=buf.get_text(*buf.get_bounds(), False))
+        if 'read' in cmd:
+            loop, got = GLib.MainLoop(), []
+            def opened(c, r):
+                stream, _ = c.read_finish(r); got.append(stream.read_bytes(1 << 20, None).get_data().decode()); loop.quit()
+            clip.read_async([cmd['read']], 0, None, opened); loop.run(); out['data'] = got[0]
         if 'reset' in cmd:
             buf.set_text(''); seen.update(keys=[], formats=[], pasted=None)
         if 'focus' in cmd: win.present()

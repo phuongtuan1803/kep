@@ -11,6 +11,9 @@ use std::rc::Rc;
 /// How long a program may take to send the next piece of a copy.
 const STALL: rustix::event::Timespec = rustix::event::Timespec { tv_sec: 5, tv_nsec: 0 };
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PasteResult { Pasted, NoWindow, KeysHeld, NoExtension }
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Presence { Here, Missing, Off, WrongVersion(u32) }
 
@@ -45,6 +48,20 @@ impl ShellLink {
             move |_, _, _| { glib::spawn_future_local(greet(l1.clone(), on_event.clone())); },
             move |_, _| { glib::spawn_future_local(explain_absence(l2.clone(), e2.clone())); });
         link
+    }
+
+    /// The next window of this app is the popup, so the extension should place it.
+    pub async fn window_ready(&self) { call(&self.bus, SHELL, SHELL_PATH, SHELL_IFACE, "WindowReady", None).await; }
+
+    /// Presses the paste keys in the window the user came from.
+    pub async fn paste(&self) -> PasteResult {
+        let result = call(&self.bus, SHELL, SHELL_PATH, SHELL_IFACE, "Paste", None).await.and_then(|v| v.get::<(String,)>());
+        match result.as_ref().map(|r| r.0.as_str()) {
+            Some("ok") => PasteResult::Pasted,
+            Some("keys-held") => PasteResult::KeysHeld,
+            Some(_) => PasteResult::NoWindow,
+            None => PasteResult::NoExtension,
+        }
     }
 
     /// Reads the formats in order. Those that fail are left out; `max` limits all of them together.
