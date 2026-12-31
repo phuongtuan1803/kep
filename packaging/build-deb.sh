@@ -12,7 +12,9 @@ install -Dm644 -t "$E/schemas" extension/schemas/*.gschema.xml
 glib-compile-schemas --strict "$E/schemas"
 install -Dm644 -t "$D/usr/share/dbus-1/services" packaging/io.github.kep.Kep.service
 install -Dm644 -t "$D/usr/share/applications" packaging/io.github.kep.Kep.desktop
-install -Dm644 -t "$D/usr/share/icons/hicolor/scalable/apps" packaging/io.github.kep.Kep.svg
+for i in packaging/icons/*.png; do
+    n=$(basename "$i" .png); install -Dm644 "$i" "$D/usr/share/icons/hicolor/${n}x$n/apps/io.github.kep.Kep.png"
+done
 install -dm755 "$D/usr/share/doc" "$D/usr/share/doc/kep"
 printf 'Kep, clipboard history for GNOME\nLicence: GPL-3.0-or-later, see /usr/share/common-licenses/GPL-3\n' > "$D/usr/share/doc/kep/copyright"
 chmod 644 "$D/usr/share/doc/kep/copyright" "$E/schemas/gschemas.compiled"

@@ -654,7 +654,7 @@ dependencies = [
 
 [[package]]
 name = "kep"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-channel",
  "gtk4",
@@ -664,7 +664,7 @@ dependencies = [
 
 [[package]]
 name = "kep-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "blake3",
  "image",

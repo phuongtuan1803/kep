@@ -4,6 +4,8 @@ pub const TEXT: &str = "text/plain;charset=utf-8";
 pub const HTML: &str = "text/html";
 pub const URI_LIST: &str = "text/uri-list";
 pub const GNOME_FILES: &str = "x-special/gnome-copied-files";
+/// The only format VS Code offers for files copied in its explorer, and the only one it reads there.
+pub const VSCODE_FILES: &str = "code/file-list";
 /// Password managers offer this format next to a secret.
 pub const SECRET: &str = "x-kde-passwordManagerHint";
 /// Kep offers this format next to everything it puts on the clipboard.
@@ -56,9 +58,12 @@ impl Content {
     }
 
     pub fn files(&self) -> Vec<String> {
-        let raw = self.get(URI_LIST).or_else(|| self.get(GNOME_FILES)).unwrap_or_default();
-        String::from_utf8_lossy(raw).lines()
-            .filter_map(|l| l.trim().strip_prefix("file://").map(percent_decode)).collect()
+        self.file_uris().iter().filter_map(|u| u.strip_prefix("file://")).map(percent_decode).collect()
+    }
+
+    fn file_uris(&self) -> Vec<String> {
+        let raw = [URI_LIST, GNOME_FILES, VSCODE_FILES].iter().find_map(|m| self.get(m)).unwrap_or_default();
+        String::from_utf8_lossy(raw).lines().map(str::trim).filter(|l| l.starts_with("file://")).map(String::from).collect()
     }
 
     /// Files become paths, one per line. An image alone has no text.
@@ -79,11 +84,18 @@ impl Content {
         *h.finalize().as_bytes()
     }
 
-    /// A stored "cut" is offered as "copy", so history never moves the user's files.
+    /// A stored "cut" is offered as "copy", so history never moves the user's files. Files are offered in the format
+    /// of every program, whichever one they came from.
     pub fn for_paste(&self) -> Content {
         let mut c = self.clone();
         for (m, d) in &mut c.formats {
             if m == GNOME_FILES && d.starts_with(b"cut\n") { d.splice(..3, *b"copy"); }
+        }
+        let uris = self.file_uris();
+        if !uris.is_empty() {
+            for (m, d) in [(URI_LIST, uris.join("\r\n") + "\r\n"), (GNOME_FILES, format!("copy\n{}", uris.join("\n"))), (VSCODE_FILES, uris.join("\n"))] {
+                if c.get(m).is_none() { c.formats.push((m.into(), d.into_bytes())) }
+            }
         }
         c
     }
@@ -93,7 +105,7 @@ impl Content {
 pub fn wanted_formats(offered: &[String]) -> Vec<String> {
     let has = |m: &&str| offered.iter().any(|o| o == *m);
     let first = |names: &[&'static str]| names.iter().copied().find(|m| has(&m));
-    [first(&TEXT_NAMES), first(&[HTML]), first(&IMAGES), first(&[URI_LIST]), first(&[GNOME_FILES])]
+    [first(&TEXT_NAMES), first(&[HTML]), first(&IMAGES), first(&[URI_LIST]), first(&[GNOME_FILES]), first(&[VSCODE_FILES])]
         .into_iter().flatten().map(String::from).collect()
 }
 
@@ -167,6 +179,26 @@ mod tests {
     fn text(t: &str) -> Content { c(&[(TEXT, t)]) }
     fn v(s: &[&str]) -> Vec<String> { s.iter().map(|s| s.to_string()).collect() }
 
+    #[test]
+    fn files_copied_in_vs_code_are_files_like_any_other() {
+        assert_eq!(wanted_formats(&v(&["code/file-list"])), ["code/file-list"]);
+        let code = c(&[("code/file-list", "file:///tmp/a%20b.txt\nfile:///tmp/c")]);
+        assert_eq!(code.kind(), Some(Kind::Files));
+        assert_eq!(code.files(), ["/tmp/a b.txt", "/tmp/c"]);
+        assert_eq!(code.hash(), c(&[(URI_LIST, "file:///tmp/a%20b.txt\r\nfile:///tmp/c\r\n")]).hash());
+        // Files on another computer have no path here.
+        assert_eq!(c(&[("code/file-list", "vscode-remote://ssh/x")]).kind(), None);
+    }
+    #[test]
+    fn pasted_files_fit_every_program() {
+        let uris = "file:///tmp/a%20b.txt\nfile:///tmp/c";
+        let all = [("code/file-list", uris.to_string()), (URI_LIST, uris.replace('\n', "\r\n") + "\r\n"), (GNOME_FILES, format!("copy\n{uris}"))];
+        for (from, data) in &all {
+            let p = c(&[(from, data)]).for_paste();
+            for (m, d) in &all { assert_eq!(p.get(m), Some(d.as_bytes()), "{from} -> {m}") }
+        }
+        assert_eq!(text("x").for_paste(), text("x"));
+    }
     #[test]
     fn kinds_of_text() {
         for (t, k) in [

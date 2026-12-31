@@ -1,12 +1,12 @@
+<img src="packaging/icons/256.png" width="96" alt="">
+
 # Kep
 
 Clipboard history for GNOME, written in Rust. Press **Super+V**, see the texts, images and files you copied, pick one, and it is pasted into the window you came from. **Ctrl+V** stays as it is.
 
-"Kep" is a working name. The project is at version 0.1.0 and has not been published.
+"Kep" comes from the Vietnamese *kẹp*, a clip. This is version 0.1.1, a first release with few users so far.
 
-![Light, even grid](docs/superpowers/specs/mockups/f1-light-grid.png)
-
-*(Design picture. The app follows it closely.)*
+![Kep in light and dark, with an even grid and with one large image](docs/screenshots.png)
 
 ## Requirements
 
@@ -18,7 +18,7 @@ GNOME 50 on Wayland. Other versions of GNOME are not supported yet, and Kep says
 
    ```bash
    packaging/build-deb.sh
-   sudo apt install ./target/kep_0.1.0_amd64.deb
+   sudo apt install ./target/kep_0.1.1_amd64.deb
    ```
 
 2. Log out and in once, so that GNOME finds the extension.
@@ -52,7 +52,7 @@ gsettings --schemadir /usr/share/gnome-shell/extensions/kep@kep.github.io/schema
 - The history is **not encrypted**. It is in `~/.local/share/kep`, readable only by your user, which means that any program you run can read it, like your other files.
 - Copies that a password manager marks as secret are never saved. **Password tools that do not mark them cannot be recognised.** Pause Kep in the settings before copying from one.
 - GNOME normally keeps the clipboard from background programs. Kep's extension opens a door for Kep, and answers only the program that owns Kep's name on the session bus. This stops accidents and sandboxed apps. It does not stop a malicious program that runs outside a sandbox.
-- For files, only the paths are saved.
+- For files, only the paths are saved. This includes files copied in VS Code, which can then be pasted in Files and the other way round.
 - Nothing is recorded while the screen is locked.
 
 ## Speed
@@ -72,4 +72,4 @@ The end-to-end tests start their own headless GNOME Shell with a private home, s
 
 ## Licence
 
-GPL-3.0-or-later
+[GPL-3.0-or-later](LICENSE). The wallpapers visible in the screenshots and design pictures are not part of the program: they come from the [ubuntu-wallpapers](https://launchpad.net/ubuntu-wallpapers) package (mendhak, manuej, jdituicha and others) under CC-BY-SA-3.0, and so are those pictures. The icon was made with an AI image generator.

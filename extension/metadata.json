@@ -4,5 +4,5 @@
   "description": "Connects the Kep clipboard history to GNOME Shell. Does nothing without the Kep app.",
   "shell-version": ["50"],
   "settings-schema": "org.gnome.shell.extensions.kep",
-  "version-name": "0.1.0"
+  "version-name": "0.1.1"
 }

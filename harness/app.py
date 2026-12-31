@@ -8,6 +8,8 @@ class Kep:
     def __init__(self, *prefix, args=('--service',), env=None):
         self.p = subprocess.Popen([*prefix, KEP, *args], env=dict(os.environ, **(env or {})))
         wait(lambda: self._up(), 'Kep answers', 10); time.sleep(.2)
+        owner = call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'GetConnectionUnixProcessID', GLib.Variant('(s)', ('io.github.kep.Kep',)))
+        assert os.path.samefile(f'/proc/{owner}/exe', KEP), 'another Kep answers'
     def _up(self):
         assert self.p.poll() is None, f'Kep exited with {self.p.returncode}'
         try: return self.health()

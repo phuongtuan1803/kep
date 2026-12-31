@@ -7,6 +7,8 @@ rm -rf "$OUT"; mkdir -p -m700 "$OUT"/{home,rt,cfg,data/gnome-shell/extensions,ca
 E=$OUT/data/gnome-shell/extensions/kep@kep.github.io
 if [ -n "${KEP_PKG:-}" ]; then export KEP_BIN=$KEP_PKG/usr/bin/kep; cp -r "$KEP_PKG/usr/share/gnome-shell/extensions/kep@kep.github.io" "$E"; else cp -r "$S/extension" "$E"; fi; cp "$S/harness/testing.js" "$E/"; glib-compile-schemas "$E/schemas"
 [ -z "${KEP_OLD:-}" ] || sed -i 's/"50"/"49"/' "$E/metadata.json"
+# Hides a Kep that is installed on this computer: the bus would start that one instead of the one under test.
+mkdir -p "$OUT/data/dbus-1/services"; printf '[D-BUS Service]\nName=io.github.kep.Kep\nExec=/bin/false\n' > "$OUT/data/dbus-1/services/io.github.kep.Kep.service"
 export HOME=$OUT/home XDG_RUNTIME_DIR=$OUT/rt XDG_CONFIG_HOME=$OUT/cfg XDG_DATA_HOME=$OUT/data XDG_CACHE_HOME=$OUT/cache \
   XDG_STATE_HOME=$OUT/state KEP_TEST=1 KEP_INSIDE=1 GIO_USE_VFS=local
 # Settings go through a private dconf in $XDG_CONFIG_HOME, started on the private bus.

@@ -59,7 +59,7 @@ def test_the_extension_starts_the_app_and_starts_it_again():
     subprocess.run(['dbus-update-activation-environment', 'WAYLAND_DISPLAY', 'GDK_BACKEND', 'KEP_TEST'], check=True); subprocess.run(['gdbus', 'call', '--session', '-d', 'org.freedesktop.DBus', '-o', '/org/freedesktop/DBus', '-m', 'org.freedesktop.DBus.ReloadConfig'], check=True, capture_output=True)
     pid = lambda: subprocess.run(['gdbus', 'call', '--session', '-d', 'org.freedesktop.DBus', '-o', '/org/freedesktop/DBus', '-m', 'org.freedesktop.DBus.GetConnectionUnixProcessID', 'io.github.kep.Kep'], capture_output=True, text=True).stdout.strip('(),\n').replace('uint32 ', '')
     assert not pid(); gs('set', 'org.gnome.shell', 'enabled-extensions', "['kep@kep.github.io']"); one = wait(pid, 'started'); os.kill(int(one), 9); two = wait(lambda: pid() not in ('', one) and pid(), 'started again')
-    os.remove(d + '/io.github.kep.Kep.service'); gs('set', 'org.gnome.shell', 'enabled-extensions', '[]'); time.sleep(.3); os.kill(int(two), 9); time.sleep(.3)
+    open(d + '/io.github.kep.Kep.service', 'w').write('[D-BUS Service]\nName=io.github.kep.Kep\nExec=/bin/false\n'); gs('set', 'org.gnome.shell', 'enabled-extensions', '[]'); time.sleep(.3); os.kill(int(two), 9); time.sleep(.3)
 def test_settings_pause_limits_and_clear():
     kep = ready(); client = Client()
     for n in range(4): client.copy(f'mục {n}'); kep.has(f'mục {n}')
