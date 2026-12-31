@@ -25,7 +25,7 @@ Version: $V
 Architecture: $A
 Maintainer: Kep developers <kep@localhost>
 Installed-Size: $(du -sk "$D/usr" | cut -f1)
-Depends: $LIBS, gnome-shell (>= 50~), gnome-shell (<< 51~)
+Depends: $LIBS, gnome-shell (>= 50~)
 Section: utils
 Priority: optional
 Description: Clipboard history for GNOME

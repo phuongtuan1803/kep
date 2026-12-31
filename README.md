@@ -57,7 +57,7 @@ gsettings --schemadir /usr/share/gnome-shell/extensions/kep@kep.github.io/schema
 
 ## Speed
 
-Measured in an isolated GNOME session, see [bench](bench/README.md). With 10,000 items, the history was on screen in under 50 ms in 120 of 120 openings.
+Measured in an isolated GNOME session, see [bench](bench/README.md). With 10,000 items, the history was on screen in under 50 ms in 120 of 120 openings after the first one. The first opening after a start took 40 to 78 ms, or 160 to 190 ms when the graphics driver had nothing cached yet.
 
 ## Development
 

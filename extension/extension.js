@@ -138,7 +138,10 @@ export default class KepExtension extends Extension {
         this._appPid = 0;
         const now = GLib.get_monotonic_time();
         this._starts = this._starts.filter(t => now - t < 60e6);
-        if (this._starts.length >= 3) { console.warn('Kep: the app keeps stopping, not starting it again'); return; }
+        if (this._starts.length >= 3) {
+            Main.notify('Kep', 'Kep keeps stopping. New copies are not saved. Open Kep to start it again.');
+            return;
+        }
         this._starts.push(now);
         this._startApp();
     }

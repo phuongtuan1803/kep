@@ -36,6 +36,8 @@ enum Slot {
 pub struct Recorder {
     key: [u8; 32],
     paused: bool,
+    /// Written by Kep but not announced yet.
+    own: Option<Prints>,
     queue: VecDeque<Slot>,
     previous: Previous,
     after_empty: bool,
@@ -46,7 +48,7 @@ impl Recorder {
         let mut key = [0; 32];
         // RandomState is seeded by the system; its hash of nothing is a random number.
         for part in key.chunks_mut(8) { part.copy_from_slice(&RandomState::new().build_hasher().finish().to_ne_bytes()) }
-        Recorder { key, paused, queue: VecDeque::new(), previous: Previous::default(), after_empty: false }
+        Recorder { key, paused, own: None, queue: VecDeque::new(), previous: Previous::default(), after_empty: false }
     }
 
     pub fn set_paused(&mut self, paused: bool) { self.paused = paused }
@@ -69,6 +71,8 @@ impl Recorder {
             self.queue.push_back(Slot::Copy { serial: a.serial, skip, by_shell: a.by_shell, source_app: a.source_app, read: None });
         } else if !offers(OWN) {
             self.queue.push_back(Slot::Unknown);
+        } else if let Some(prints) = self.own.take() {
+            self.queue.push_back(Slot::Own(prints));
         }
         let outcomes = self.drain();
         debug_assert!(outcomes.is_empty(), "only a finished read can produce an outcome");
@@ -86,11 +90,10 @@ impl Recorder {
         self.drain()
     }
 
-    /// Call this when Kep itself puts content on the clipboard.
+    /// Call this before Kep itself puts content on the clipboard.
     pub fn own_write(&mut self, content: &Content) {
-        let prints = self.prints(content);
-        self.queue.push_back(Slot::Own(prints));
-        self.drain();
+        // It counts from the moment GNOME announces it. Until then, repeats of the earlier content can still arrive.
+        self.own = Some(self.prints(content));
     }
 
     fn drain(&mut self) -> Vec<Outcome> {
@@ -273,6 +276,27 @@ mod tests {
         assert!(d.r.announce(Announcement { serial: 90, formats: vec![TEXT.into(), OWN.into()], source_app: None, by_shell: true }).is_empty());
         d.empty(); d.copy("A");
         assert!(d.got.is_empty());
+    }
+    #[test]
+    fn a_secret_restored_while_kep_takes_the_clipboard_stays_out() {
+        let mut d = Drive::new();
+        d.secret("hunter2");
+        // The user picks an item. GNOME first gives the lost secret back, without its marker.
+        d.r.own_write(&text("picked"));
+        d.empty(); d.copy("hunter2");
+        d.announce(&[OWN, TEXT]);
+        d.empty(); d.copy("picked");
+        assert!(d.got.is_empty(), "{:?}", d.got);
+    }
+    #[test]
+    fn a_pick_that_never_reaches_the_clipboard_does_not_hide_a_secret() {
+        let mut d = Drive::new();
+        d.secret("hunter2");
+        d.r.own_write(&text("picked"));
+        d.empty(); d.copy("hunter2");
+        assert!(d.got.is_empty(), "{:?}", d.got);
+        let s = d.announce_from_program(&[TEXT]); d.finish(s, Read::Done(text("next")));
+        assert_eq!(d.got, ["next"]);
     }
     #[test]
     fn a_repeat_with_fewer_formats_is_still_a_repeat() {

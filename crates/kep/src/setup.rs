@@ -1,8 +1,11 @@
-//! Turning Kep on and off: the extension and the shortcut. Kep starts at login because the extension starts it.
+//! Turning Kep on and off: the extension, the start at login and the shortcut.
+//!
+//! The extension starts the app too, and again if it stops. The start at login is for the day GNOME refuses the
+//! extension: somebody has to say so.
 
 use crate::config::{Config, extension_dirs};
 use crate::i18n::{tr, tr1};
-use crate::ids::EXTENSION;
+use crate::ids::{APP, EXTENSION};
 use gtk::{gdk, gio, glib, prelude::*};
 
 const CUSTOM_LIST: &str = "org.gnome.settings-daemon.plugins.media-keys";
@@ -121,10 +124,25 @@ fn enable_extension(on: bool) {
     gio::Settings::sync();
 }
 
+fn autostart_file() -> std::path::PathBuf { glib::user_config_dir().join("autostart").join(format!("{APP}.desktop")) }
+
+fn start_at_login(on: bool) {
+    let file = autostart_file();
+    let done = if on {
+        // TryExec makes GNOME ignore the entry once Kep is uninstalled.
+        let entry = "[Desktop Entry]\nType=Application\nName=Kep\nExec=kep --service\nTryExec=kep\nNoDisplay=true\n";
+        file.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|()| std::fs::write(&file, entry))
+    } else {
+        std::fs::remove_file(&file).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) })
+    };
+    if let Err(e) = done { eprintln!("Kep: {}: {e}", file.display()) }
+}
+
 pub fn turn_on(config: &Config) {
     let Some(c) = config.settings() else { return };
     take(c, &config.shortcut());
     let _ = c.set_boolean("turned-on", true);
+    start_at_login(true);
     enable_extension(true);
 }
 
@@ -132,6 +150,7 @@ pub fn turn_off(config: &Config) {
     let Some(c) = config.settings() else { return };
     // First, so that nobody is without the shortcut while two programs want it.
     enable_extension(false);
+    start_at_login(false);
     give_back(c);
     let _ = c.set_boolean("turned-on", false);
     gio::Settings::sync();
@@ -148,8 +167,8 @@ pub fn change_shortcut(config: &Config, accel: &str, anyway: bool) -> Result<(),
     if parse(accel) == parse("<Control>v") { return Err(Refused::Never(tr("Ctrl+V has to stay free for pasting.").into())) }
     if !anyway && let Some(u) = other_uses(accel).first() { return Err(Refused::Used(describe(u))) }
     let _ = c.set_strv("open-history", [accel]);
-    give_back(c);
-    take(c, accel);
+    // While Kep is off, nothing is taken from anybody. Turning it on does that.
+    if config.turned_on() { give_back(c); take(c, accel) }
     gio::Settings::sync();
     Ok(())
 }

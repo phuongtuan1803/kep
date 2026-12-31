@@ -37,10 +37,11 @@ def test_first_start_turn_on_and_turn_off():
     assert tray() == first and copyq() == "'<Super>v'" and 'kep@' not in gs('get', 'org.gnome.shell', 'enabled-extensions')
     do(kep, 'turn-on'); says(kep, 'Kep is on')
     assert tray() == "['<Super>m']" and copyq() == "''", (tray(), copyq()); en = gs('get', 'org.gnome.shell', 'enabled-extensions'); assert 'kep@' in en and 'other@' in en, en
+    auto = os.environ['XDG_CONFIG_HOME'] + '/autostart/io.github.kep.Kep.desktop'; assert 'kep --service' in open(auto).read()
     do(kep, 'close'); client = Client(); client.copy('bật rồi'); kep.has('bật rồi'); kep.open(); press(ESC)
     on(kep); says(kep, 'Colour'); do(kep, 'power'); wait(lambda: kep.health() == 'ExtensionOff', 'off'); says(kep, 'Kep is off')
     assert tray() == first and copyq() == "'<Super>v'" and cfg('get', 'turned-on') == 'false', (tray(), copyq())
-    assert gs('get', 'org.gnome.shell', 'enabled-extensions') == "['other@example.com']"; client.kill(); kep.stop()
+    assert gs('get', 'org.gnome.shell', 'enabled-extensions') == "['other@example.com']" and not os.path.exists(auto); client.kill(); kep.stop()
 def test_a_shortcut_the_user_changed_meanwhile_is_left_alone():
     before(); kep = Kep(args=()); do(kep, 'turn-on'); says(kep, 'Kep is on')
     gs('set', 'org.gnome.shell.keybindings', 'toggle-message-tray', "['<Super>n']"); time.sleep(.3); do(kep, 'close'); on(kep); do(kep, 'power'); wait(lambda: copyq() == "'<Super>v'", 'given back'); assert tray() == "['<Super>n']", tray(); kep.stop()

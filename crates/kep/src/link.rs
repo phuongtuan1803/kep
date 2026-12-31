@@ -55,6 +55,19 @@ impl ShellLink {
 
     pub async fn capture(&self, on: bool) { call(&self.bus, SHELL, SHELL_PATH, SHELL_IFACE, "Capture", Some(&(on,).to_variant())).await; }
 
+    /// What GNOME says about the extension when it does not answer.
+    pub async fn why_absent(&self) -> Presence {
+        let info = call(&self.bus, "org.gnome.Shell", "/org/gnome/Shell", "org.gnome.Shell.Extensions", "GetExtensionInfo", Some(&(EXTENSION,).to_variant())).await;
+        let info = info.map(|v| v.child_value(0)).filter(|i| i.n_children() > 0);
+        let Some(info) = info else { return Presence::Missing };
+        // GNOME's numbers: 3 is an extension that failed, 4 one made for other versions of GNOME.
+        match glib::VariantDict::new(Some(&info)).lookup::<f64>("state").ok().flatten() {
+            Some(3.0) => Presence::Missing,
+            Some(4.0) => Presence::Unsupported,
+            _ => Presence::Off,
+        }
+    }
+
     /// Presses the paste keys in the window the user came from.
     pub async fn paste(&self) -> PasteResult {
         let result = call(&self.bus, SHELL, SHELL_PATH, SHELL_IFACE, "Paste", None).await.and_then(|v| v.get::<(String,)>());
@@ -144,10 +157,4 @@ async fn greet(link: Rc<ShellLink>, emit: Rc<impl Fn(Event)>) {
     emit(Event::Presence(Presence::Here));
 }
 
-async fn explain_absence(link: Rc<ShellLink>, emit: Rc<impl Fn(Event)>) {
-    let info = call(&link.bus, "org.gnome.Shell", "/org/gnome/Shell", "org.gnome.Shell.Extensions", "GetExtensionInfo", Some(&(EXTENSION,).to_variant())).await;
-    let info = info.map(|v| v.child_value(0)).filter(|i| i.n_children() > 0);
-    // GNOME's number for an extension made for other versions.
-    let outdated = info.as_ref().and_then(|i| glib::VariantDict::new(Some(i)).lookup::<f64>("state").ok().flatten()) == Some(4.0);
-    emit(Event::Presence(match info { None => Presence::Missing, Some(_) if outdated => Presence::Unsupported, Some(_) => Presence::Off }));
-}
+async fn explain_absence(link: Rc<ShellLink>, emit: Rc<impl Fn(Event)>) { emit(Event::Presence(link.why_absent().await)) }

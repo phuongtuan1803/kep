@@ -32,6 +32,10 @@ fn main() -> glib::ExitCode {
         let (a, c, s) = (app.clone(), config.clone(), service.clone());
         popup.on_settings(move || show_settings(&a, &c, &s));
         if std::env::var_os("KEP_TEST").is_some() { testing::export(&bus, service.clone(), popup.clone()) }
+        // At login GNOME may still be loading its extensions.
+        let (s, c) = (service.clone(), config.clone());
+        let wait = std::time::Duration::from_secs(if std::env::var_os("KEP_TEST").is_some() { 3 } else { 30 });
+        glib::timeout_add_local_once(wait, move || if c.turned_on() { glib::spawn_future_local(async move { s.warn_if_not_recording().await }); });
         let _ = r.set(App { popup, config, service, _hold: app.hold() });
     });
     // Started at login with --service: no window. Started from the app grid: the history, or the first steps.

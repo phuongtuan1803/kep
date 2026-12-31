@@ -254,3 +254,6 @@ msgstr "Chưa dán được"
 
 msgid "The item could not be put on the clipboard. Open the history and pick it again."
 msgstr "Không đưa được nội dung vào clipboard. Hãy mở lịch sử và chọn lại."
+
+msgid "Kep is not recording"
+msgstr "Kep không ghi được"

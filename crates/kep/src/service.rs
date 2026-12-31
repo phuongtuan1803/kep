@@ -120,6 +120,21 @@ impl Service {
         self.submit(move |s| { s.undo_delete(id)?; Ok(search_text(&s.content(id)?).map(|t| (id, t)).into_iter().collect()) });
     }
 
+    /// Tells the user when Kep is on but GNOME does not let it record. Without the extension there is no shortcut
+    /// either, so nobody would look into the history and see it there.
+    pub async fn warn_if_not_recording(&self) {
+        if *self.presence.borrow() == Presence::Here { return }
+        let why = self.link.why_absent().await;
+        if *self.presence.borrow() == Presence::Here { return }
+        self.presence.replace(why);
+        self.changed();
+        let health = self.health();
+        // Off is also what a locked screen looks like.
+        if !matches!(health, Health::ExtensionMissing | Health::Unsupported | Health::WrongVersion { .. }) { return }
+        self.last_notice.set("not-recording");
+        notify("recording", tr("Kep is not recording"), &crate::ui::popup::problem(&health).unwrap_or_default());
+    }
+
     pub fn set_limits(&self, limits: Limits) { self.submit(move |s| s.set_limits(limits).map(|()| vec![])) }
 
     pub fn clear(&self, keep_pinned: bool) { self.submit(move |s| s.clear(keep_pinned).map(|()| vec![])) }
@@ -143,13 +158,9 @@ impl Service {
         let result = self.link.paste().await;
         if result == PasteResult::Pasted { return }
         self.last_notice.set(match result { PasteResult::KeysHeld => "keys-held", PasteResult::NoWindow => "no-window", PasteResult::NotTaken => "not-taken", _ => "no-extension" });
-        if let Some(app) = gio::Application::default() {
-            let (title, body) = if result == PasteResult::NotTaken { (tr("Nothing was pasted"), tr("The item could not be put on the clipboard. Open the history and pick it again.")) }
-                else { (tr("Ready to paste"), tr("The item is on the clipboard. Press Ctrl+V where you want it.")) };
-            let note = gio::Notification::new(title);
-            note.set_body(Some(body));
-            app.send_notification(Some("paste"), &note);
-        }
+        let (title, body) = if result == PasteResult::NotTaken { (tr("Nothing was pasted"), tr("The item could not be put on the clipboard. Open the history and pick it again.")) }
+            else { (tr("Ready to paste"), tr("The item is on the clipboard. Press Ctrl+V where you want it.")) };
+        notify("paste", title, body);
     }
     pub fn last_notice(&self) -> &'static str { self.last_notice.get() }
 
@@ -221,6 +232,13 @@ impl Service {
     }
 
     fn changed(&self) { let all = self.listeners.borrow().clone(); for f in all { f() } }
+}
+
+fn notify(id: &str, title: &str, body: &str) {
+    let Some(app) = gio::Application::default() else { return };
+    let note = gio::Notification::new(title);
+    note.set_body(Some(body));
+    app.send_notification(Some(id), &note);
 }
 
 fn data_dir() -> PathBuf { glib::user_data_dir().join(DATA_DIR) }

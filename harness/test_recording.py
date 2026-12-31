@@ -31,6 +31,12 @@ def test_a_password_copied_and_replaced_at_once_stays_out():
 def test_a_marked_image_stays_out():
     n = len(kep.items()); client.copy(formats={'image/png': png(33, 44), **SECRET}); time.sleep(.3); client.copy('sau ảnh'); kep.has('sau ảnh'); settle()
     assert not any(i['width'] == 33 for i in kep.items())
+def test_a_password_stays_out_when_an_item_is_picked_right_after():
+    client.copy('chọn cái này'); kep.has('chọn cái này')
+    for n in range(5):
+        c = Client('vault'); c.copy(f'BI-MAT-{n}', formats=SECRET); kep.open(); press(ENTER); kep.until('closed', visible='false'); c.kill(); time.sleep(.3)
+    client.do(focus=1); wait(lambda: focus() == 'target', 'focus back'); press(SHIFT); time.sleep(.5)
+    assert not [p for p in kep.previews() if 'BI-MAT' in p] and not on_disk('BI-MAT'), kep.previews()
 def test_a_deleted_item_does_not_come_back():
     client.copy('XOA-TOI'); kep.has('XOA-TOI'); kep.ask('Delete', '(x)', kep.items()[0]['id']); client.copy('sau xoá'); kep.has('sau xoá'); settle()
     assert 'XOA-TOI' not in kep.previews()
