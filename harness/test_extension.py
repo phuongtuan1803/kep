@@ -26,7 +26,7 @@ def error(f):
 
 def test_announces_formats_and_reads_one():
     clear(); client.copy('Xin chào', formats={'text/html': '<b>Xin chào</b>'})
-    serial, formats, _app = changed('text/html')
+    serial, formats, _app, _by_shell = changed('text/html')
     assert read(serial, 'text/html') == b'<b>Xin ch\xc3\xa0o</b>'
 def test_old_serial_and_unknown_format_are_refused():
     clear(); client.copy('one'); a = changed('text/plain;charset=utf-8'); clear(); client.copy('two')

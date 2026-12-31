@@ -8,7 +8,11 @@ use std::collections::{HashMap, VecDeque};
 use std::hash::{BuildHasher, Hasher, RandomState};
 
 #[derive(Clone, Debug)]
-pub struct Announcement { pub serial: u64, pub formats: Vec<String>, pub source_app: Option<String> }
+pub struct Announcement {
+    pub serial: u64, pub formats: Vec<String>, pub source_app: Option<String>,
+    /// GNOME Shell holds this content, not a program. True for every repeat, but also for its own screenshots.
+    pub by_shell: bool,
+}
 
 #[derive(Debug)]
 pub enum Read { Done(Content), Failed, TooLarge }
@@ -26,7 +30,7 @@ enum Slot {
     Empty,
     Unknown,
     Own(Prints),
-    Copy { serial: u64, skip: bool, source_app: Option<String>, read: Option<Read> },
+    Copy { serial: u64, skip: bool, by_shell: bool, source_app: Option<String>, read: Option<Read> },
 }
 
 pub struct Recorder {
@@ -48,15 +52,21 @@ impl Recorder {
     pub fn set_paused(&mut self, paused: bool) { self.paused = paused }
 
     /// Returns the formats to read, in one go, for this serial. Empty means there is nothing to finish.
-    pub fn announce(&mut self, a: Announcement) -> Vec<String> {
+    pub fn announce(&mut self, a: Announcement) -> Vec<String> { self.enqueue(a, false) }
+
+    /// Content that was on the clipboard before Kep listened. It may be a secret that has lost its marker, so it is
+    /// only remembered, never recorded.
+    pub fn announce_existing(&mut self, a: Announcement) -> Vec<String> { self.enqueue(a, true) }
+
+    fn enqueue(&mut self, a: Announcement, existing: bool) -> Vec<String> {
         let offers = |m: &str| a.formats.iter().any(|f| f == m);
         let wanted = if offers(OWN) { vec![] } else { wanted_formats(&a.formats) };
         if a.formats.is_empty() {
             self.queue.push_back(Slot::Empty);
         } else if !wanted.is_empty() {
             // Skipped content is still read, so that its repeat can be recognised.
-            let skip = self.paused || offers(SECRET);
-            self.queue.push_back(Slot::Copy { serial: a.serial, skip, source_app: a.source_app, read: None });
+            let skip = existing || self.paused || offers(SECRET);
+            self.queue.push_back(Slot::Copy { serial: a.serial, skip, by_shell: a.by_shell, source_app: a.source_app, read: None });
         } else if !offers(OWN) {
             self.queue.push_back(Slot::Unknown);
         }
@@ -91,14 +101,15 @@ impl Recorder {
                 Slot::Empty => self.after_empty = true,
                 Slot::Unknown => { self.previous = Previous::default(); self.after_empty = false }
                 Slot::Own(prints) => { self.previous = Previous { prints, skipped_unread: false }; self.after_empty = false }
-                Slot::Copy { skip, source_app, read: Some(read), .. } => out.extend(self.settle(skip, source_app, read)),
+                Slot::Copy { skip, by_shell, source_app, read: Some(read), .. } =>
+                    out.extend(self.settle(skip, by_shell, source_app, read)),
             }
         }
         out
     }
 
-    fn settle(&mut self, skip: bool, source_app: Option<String>, read: Read) -> Option<Outcome> {
-        let after_empty = std::mem::take(&mut self.after_empty);
+    fn settle(&mut self, skip: bool, by_shell: bool, source_app: Option<String>, read: Read) -> Option<Outcome> {
+        let after_empty = std::mem::take(&mut self.after_empty) && by_shell;
         let restored_unread = after_empty && self.previous.skipped_unread;
         let content = match read {
             Read::Done(c) => c,
@@ -140,10 +151,12 @@ mod tests {
 
     impl Drive {
         fn new() -> Self { Drive { r: Recorder::new(false), serial: 0, got: vec![] } }
-        fn announce(&mut self, formats: &[&str]) -> u64 {
+        fn announce(&mut self, formats: &[&str]) -> u64 { self.announce_as(formats, true) }
+        fn announce_from_program(&mut self, formats: &[&str]) -> u64 { self.announce_as(formats, false) }
+        fn announce_as(&mut self, formats: &[&str], by_shell: bool) -> u64 {
             self.serial += 1;
             let formats = formats.iter().map(|s| s.to_string()).collect();
-            self.r.announce(Announcement { serial: self.serial, formats, source_app: None });
+            self.r.announce(Announcement { serial: self.serial, formats, source_app: None, by_shell });
             self.serial
         }
         fn finish(&mut self, serial: u64, read: Read) {
@@ -210,6 +223,25 @@ mod tests {
         assert!(d.got.is_empty());
     }
     #[test]
+    fn a_new_copy_right_after_an_unread_secret_is_recorded() {
+        let mut d = Drive::new();
+        let s = d.announce(&[TEXT, SECRET]);
+        d.empty();
+        let n = d.announce_from_program(&[TEXT]);
+        d.finish(s, Read::Failed);
+        d.finish(n, Read::Done(text("new")));
+        assert_eq!(d.got.len(), 1);
+    }
+    #[test]
+    fn what_was_there_before_kep_is_known_but_not_recorded() {
+        let mut d = Drive::new();
+        let a = Announcement { serial: 900, formats: vec![TEXT.into()], source_app: None, by_shell: true };
+        assert_eq!(d.r.announce_existing(a), [TEXT]);
+        assert!(d.r.finish(900, Read::Done(Content { formats: vec![(TEXT.into(), b"old".to_vec())] })).is_empty());
+        d.empty(); d.copy("old"); d.copy("new");
+        assert_eq!(d.got.len(), 1);
+    }
+    #[test]
     fn short_lived_programs_are_not_lost() {
         let mut d = Drive::new();
         let a = d.announce(&[TEXT]);
@@ -238,7 +270,7 @@ mod tests {
     fn own_writes_are_not_new() {
         let mut d = Drive::new();
         d.r.own_write(&text("A"));
-        assert!(d.r.announce(Announcement { serial: 90, formats: vec![TEXT.into(), OWN.into()], source_app: None }).is_empty());
+        assert!(d.r.announce(Announcement { serial: 90, formats: vec![TEXT.into(), OWN.into()], source_app: None, by_shell: true }).is_empty());
         d.empty(); d.copy("A");
         assert!(d.got.is_empty());
     }
@@ -277,7 +309,7 @@ mod tests {
     #[test]
     fn unknown_formats_need_no_read_and_do_not_block_the_queue() {
         let mut d = Drive::new();
-        assert!(d.r.announce(Announcement { serial: 50, formats: vec!["x/y".into()], source_app: None }).is_empty());
+        assert!(d.r.announce(Announcement { serial: 50, formats: vec!["x/y".into()], source_app: None, by_shell: true }).is_empty());
         d.copy("A");
         assert_eq!(d.got, ["A"]);
     }

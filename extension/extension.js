@@ -14,9 +14,10 @@ const NAME = 'io.github.kep.Shell';
 const PATH = '/io/github/kep/Shell';
 const IFACE = 'io.github.kep.Shell1';
 const XML = `<node><interface name="${IFACE}">
-<signal name="ClipboardChanged"><arg type="t"/><arg type="as"/><arg type="s"/></signal>
+<signal name="ClipboardChanged"><arg type="t"/><arg type="as"/><arg type="s"/><arg type="b"/></signal>
 <signal name="ShowRequested"><arg type="x"/></signal>
 <method name="Read"><arg type="t" direction="in"/><arg type="s" direction="in"/><arg type="h" direction="in"/></method>
+<method name="Current"><arg type="t" direction="out"/><arg type="as" direction="out"/><arg type="s" direction="out"/><arg type="b" direction="out"/></method>
 <method name="WindowReady"/>
 <property name="Version" type="u" access="read"/>
 </interface></node>`;
@@ -29,8 +30,8 @@ export default class KepExtension extends Extension {
         this._appPid = 0;
         this._watch = Gio.bus_watch_name(Gio.BusType.SESSION, APP, Gio.BusNameWatcherFlags.NONE,
             (_c, _n, owner) => this._appAppeared(owner), () => { this._app = null; this._appPid = 0; });
-        this._clipboard = new ClipboardWatcher((serial, formats, app) =>
-            this._emit('ClipboardChanged', new GLib.Variant('(tass)', [serial, formats, app])));
+        this._clipboard = new ClipboardWatcher((...change) =>
+            this._emit('ClipboardChanged', new GLib.Variant('(tassb)', change)));
         this._placer = new PopupPlacer();
         this._dbus = Gio.DBusExportedObject.wrapJSObject(XML, this);
         this._dbus.export(Gio.DBus.session, PATH);
@@ -68,6 +69,10 @@ export default class KepExtension extends Extension {
             if (error) invocation.return_dbus_error(`${IFACE}.${error}`, message);
             else invocation.return_value(null);
         });
+    }
+
+    CurrentAsync(_args, invocation) {
+        if (this._allowed(invocation)) invocation.return_value(new GLib.Variant('(tassb)', this._clipboard.current()));
     }
 
     WindowReadyAsync(_args, invocation) {

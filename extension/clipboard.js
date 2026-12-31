@@ -1,5 +1,6 @@
 // Announces clipboard changes and streams one format at a time. Knows nothing about what the content means.
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import GioUnix from 'gi://GioUnix';
 import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
@@ -8,15 +9,23 @@ const CLIPBOARD = Meta.SelectionType.SELECTION_CLIPBOARD;
 
 export class ClipboardWatcher {
     constructor(onChange) {
-        this._serial = 0;
+        // Never repeats, not even after the extension was switched off and on.
+        this._serial = GLib.get_monotonic_time();
+        this._byShell = true;
         this._reads = new Set();
         this._selection = global.display.get_selection();
-        this._id = this._selection.connect('owner-changed', (_s, type) => {
+        this._id = this._selection.connect('owner-changed', (_s, type, source) => {
             if (type !== CLIPBOARD) return;
             this._serial++;
-            const app = Shell.WindowTracker.get_default().focus_app;
-            onChange(this._serial, this._selection.get_mimetypes(CLIPBOARD), app?.get_id() ?? '');
+            // Mutter gives back lost content from a memory source; a copy made by a program never is one.
+            this._byShell = source instanceof Meta.SelectionSourceMemory;
+            onChange(...this.current());
         });
+    }
+
+    current() {
+        const app = Shell.WindowTracker.get_default().focus_app;
+        return [this._serial, this._selection.get_mimetypes(CLIPBOARD), app?.get_id() ?? '', this._byShell];
     }
 
     destroy() {
