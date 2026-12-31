@@ -1,6 +1,7 @@
 //! The history on disk: one SQLite database, large formats as files named by hash, and thumbnails.
 
 use crate::content::{Content, Kind};
+use crate::search::MAX_TEXT;
 use crate::thumb::make_thumbnail;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::fs;
@@ -94,7 +95,7 @@ impl Store {
             let tx = db.transaction()?;
             tx.execute_batch("
                 CREATE TABLE items(id INTEGER PRIMARY KEY, hash BLOB NOT NULL UNIQUE, kind INTEGER NOT NULL,
-                    preview TEXT NOT NULL, source TEXT, size INTEGER NOT NULL, used_at INTEGER NOT NULL,
+                    preview TEXT NOT NULL, search TEXT, source TEXT, size INTEGER NOT NULL, used_at INTEGER NOT NULL,
                     seq INTEGER NOT NULL, pinned INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0,
                     width INTEGER NOT NULL DEFAULT 0, height INTEGER NOT NULL DEFAULT 0);
                 CREATE INDEX items_seq ON items(seq);
@@ -119,7 +120,10 @@ impl Store {
         }
         let thumb = if kind == Kind::Image { c.image().and_then(|(_, d)| make_thumbnail(d, THUMB).ok()) } else { None };
         let (w, h) = thumb.as_ref().map_or((0, 0), |t| (t.1, t.2));
-        let preview: String = c.plain_text().unwrap_or_default().trim().chars().take(PREVIEW).collect();
+        let full = c.plain_text().unwrap_or_default();
+        let preview: String = full.trim().chars().take(PREVIEW).collect();
+        // Kept only when the preview is not already the whole text.
+        let search = (full.trim().len() > preview.len()).then(|| &full[..full.floor_char_boundary(MAX_TEXT)]);
         let size: usize = c.formats.iter().map(|(_, d)| d.len()).sum();
         let mut rows = vec![];
         for (mime, data) in &c.formats {
@@ -128,9 +132,9 @@ impl Store {
             rows.push((mime, if file.is_none() { Some(data) } else { None }, file));
         }
         let tx = self.db.transaction()?;
-        tx.execute("INSERT INTO items(hash,kind,preview,source,size,used_at,seq,width,height)
-                    VALUES(?,?,?,?,?,?,(SELECT IFNULL(MAX(seq),0)+1 FROM items),?,?)",
-            params![&hash[..], kind as u8, preview, source_app, size as i64, now, w, h])?;
+        tx.execute("INSERT INTO items(hash,kind,preview,search,source,size,used_at,seq,width,height)
+                    VALUES(?,?,?,?,?,?,?,(SELECT IFNULL(MAX(seq),0)+1 FROM items),?,?)",
+            params![&hash[..], kind as u8, preview, search, source_app, size as i64, now, w, h])?;
         let id = tx.last_insert_rowid();
         for (i, (mime, data, file)) in rows.iter().enumerate() {
             tx.execute("INSERT INTO formats VALUES(?,?,?,?,?)", params![id, i as i64, mime, data, file])?;
@@ -150,6 +154,12 @@ impl Store {
             used_at: r.get(4)?, pinned: r.get(5)?, source_app: r.get(6)?, width: r.get(7)?, height: r.get(8)?,
         }))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// What to search in, for every item.
+    pub fn texts(&self) -> Result<Vec<(i64, String)>> {
+        let mut q = self.db.prepare("SELECT id, IFNULL(search, preview) FROM items WHERE deleted=0")?;
+        Ok(q.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn content(&self, id: i64) -> Result<Content> {
@@ -408,6 +418,17 @@ mod tests {
         let i = s.items().unwrap();
         assert_eq!((i[1].width, i[1].height, i[0].width), (1000, 500, 0));
         assert_eq!(s.content(b).unwrap(), img(b"broken".to_vec()));
+    }
+    #[test]
+    fn search_texts_hold_the_whole_text_up_to_a_limit() {
+        let (d, mut s) = fresh(Limits::default());
+        let a = s.add(&text("short"), None, 1).unwrap();
+        let long = format!("{}END", "ạ".repeat(2000));
+        let b = s.add(&text(&long), None, 2).unwrap();
+        let c = s.add(&text(&"x".repeat(200_000)), None, 3).unwrap();
+        drop(s);
+        let t: std::collections::HashMap<_, _> = open(&d.path().join("kep"), Limits::default()).texts().unwrap().into_iter().collect();
+        assert_eq!((&t[&a][..], &t[&b][..], t[&c].len()), ("short", &long[..], 64 * 1024));
     }
     #[test]
     fn previews_are_short() {

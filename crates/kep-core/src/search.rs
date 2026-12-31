@@ -4,7 +4,7 @@ use memchr::memmem::Finder;
 use std::collections::HashSet;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
-const MAX_TEXT: usize = 64 * 1024;
+pub(crate) const MAX_TEXT: usize = 64 * 1024;
 
 struct Entry { id: i64, folded: String, /** Only when accents were lost by folding. */ exact: Option<String> }
 

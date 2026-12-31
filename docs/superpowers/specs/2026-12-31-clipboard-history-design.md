@@ -200,7 +200,7 @@ Supported: GNOME 50. Another version is listed only after the test run passes on
 
 Tried in the spike after approval, all three work:
 
-1. Streaming through a file descriptor: 40 MB arrived intact in 4.8 s, and the desktop process never paused longer than 28 ms. Large copies are slow but do not block.
+1. Streaming through a file descriptor: 40 MB arrived intact and the desktop process never paused longer than 28 ms. (The 4.8 s measured first was a pipe the spike left open, not the transfer.)
 2. The app taking the clipboard before its window hides: text, HTML and the private marker all reached the target window.
 3. Placing the popup before its first frame: 50 of 50 in the right place. It did not make opening faster (median still 35.6 ms); the gain is no visible jump.
 

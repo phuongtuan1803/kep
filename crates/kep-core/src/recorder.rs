@@ -98,10 +98,13 @@ impl Recorder {
     }
 
     fn settle(&mut self, skip: bool, source_app: Option<String>, read: Read) -> Option<Outcome> {
-        let restored_unread = std::mem::take(&mut self.after_empty) && self.previous.skipped_unread;
+        let after_empty = std::mem::take(&mut self.after_empty);
+        let restored_unread = after_empty && self.previous.skipped_unread;
         let content = match read {
             Read::Done(c) => c,
             _ if restored_unread => return None,
+            // Most likely a repeat that was already replaced. It says nothing about what came before.
+            Read::Failed if after_empty && !skip => return None,
             Read::Failed => { self.previous = Previous { prints: Prints::new(), skipped_unread: skip }; return None }
             Read::TooLarge => {
                 self.previous = Previous { prints: Prints::new(), skipped_unread: true };
@@ -196,6 +199,15 @@ mod tests {
         d.finish(x, Read::Failed);
         d.copy("B");
         assert_eq!(d.got, ["B"]);
+    }
+    #[test]
+    fn a_stale_repeat_does_not_make_kep_forget_a_secret() {
+        let mut d = Drive::new();
+        d.secret("X"); d.empty();
+        let repeat = d.announce(&[TEXT]);
+        d.finish(repeat, Read::Failed);
+        d.empty(); d.copy("X");
+        assert!(d.got.is_empty());
     }
     #[test]
     fn short_lived_programs_are_not_lost() {
