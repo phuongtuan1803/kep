@@ -12,10 +12,10 @@ use std::rc::Rc;
 const STALL: rustix::event::Timespec = rustix::event::Timespec { tv_sec: 5, tv_nsec: 0 };
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum PasteResult { Pasted, NoWindow, KeysHeld, NoExtension }
+pub enum PasteResult { Pasted, NoWindow, KeysHeld, NotTaken, NoExtension }
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum Presence { Here, Missing, Off, WrongVersion(u32) }
+pub enum Presence { Here, Missing, Off, Unsupported, WrongVersion(u32) }
 
 pub enum Event {
     Copied(Announcement),
@@ -53,12 +53,15 @@ impl ShellLink {
     /// The next window of this app is the popup, so the extension should place it.
     pub async fn window_ready(&self) { call(&self.bus, SHELL, SHELL_PATH, SHELL_IFACE, "WindowReady", None).await; }
 
+    pub async fn capture(&self, on: bool) { call(&self.bus, SHELL, SHELL_PATH, SHELL_IFACE, "Capture", Some(&(on,).to_variant())).await; }
+
     /// Presses the paste keys in the window the user came from.
     pub async fn paste(&self) -> PasteResult {
         let result = call(&self.bus, SHELL, SHELL_PATH, SHELL_IFACE, "Paste", None).await.and_then(|v| v.get::<(String,)>());
         match result.as_ref().map(|r| r.0.as_str()) {
             Some("ok") => PasteResult::Pasted,
             Some("keys-held") => PasteResult::KeysHeld,
+            Some("not-taken") => PasteResult::NotTaken,
             Some(_) => PasteResult::NoWindow,
             None => PasteResult::NoExtension,
         }
@@ -143,6 +146,8 @@ async fn greet(link: Rc<ShellLink>, emit: Rc<impl Fn(Event)>) {
 
 async fn explain_absence(link: Rc<ShellLink>, emit: Rc<impl Fn(Event)>) {
     let info = call(&link.bus, "org.gnome.Shell", "/org/gnome/Shell", "org.gnome.Shell.Extensions", "GetExtensionInfo", Some(&(EXTENSION,).to_variant())).await;
-    let known = info.is_some_and(|v| v.child_value(0).n_children() > 0);
-    emit(Event::Presence(if known { Presence::Off } else { Presence::Missing }));
+    let info = info.map(|v| v.child_value(0)).filter(|i| i.n_children() > 0);
+    // GNOME's number for an extension made for other versions.
+    let outdated = info.as_ref().and_then(|i| glib::VariantDict::new(Some(i)).lookup::<f64>("state").ok().flatten()) == Some(4.0);
+    emit(Event::Presence(match info { None => Presence::Missing, Some(_) if outdated => Presence::Unsupported, Some(_) => Presence::Off }));
 }

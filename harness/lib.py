@@ -66,5 +66,6 @@ def run(scope):
         try: f(); print(f'ok   {name} ({time.time() - t:.1f}s)')
         except Exception as e:
             bad += 1; print(f'FAIL {name}: {e}'); traceback.print_exc(limit=-3, file=sys.stdout)
+            for f in getattr(sys.modules.get('app'), 'CLEANUP', []): f()
     print(f'{len(tests) - bad} passed, {bad} failed')
     sys.stdout.flush(); os._exit(1 if bad or not tests else 0)

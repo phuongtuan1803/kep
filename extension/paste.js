@@ -1,11 +1,13 @@
 // Gives the focus back to the window the user came from and presses the paste keys there.
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
+import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 
 const FOCUS_LIMIT = 300;
 const KEYS_LIMIT = 1000;
 const STEP = 8;
+const OWN = 'application/x-kep-item';
 const HELD = Clutter.ModifierType.SHIFT_MASK | Clutter.ModifierType.CONTROL_MASK | Clutter.ModifierType.MOD1_MASK |
     Clutter.ModifierType.MOD4_MASK | Clutter.ModifierType.SUPER_MASK;
 
@@ -29,7 +31,7 @@ export class Paster {
         if (w?.get_pid() !== pid) this._target = w;
     }
 
-    // Calls done('ok' | 'no-window' | 'keys-held'). Presses nothing unless it is 'ok'.
+    // Calls done('ok' | 'no-window' | 'keys-held' | 'not-taken' | 'busy'). Presses nothing unless it is 'ok'.
     paste(done) {
         if (this._timer) return done('busy');
         const target = this._target;
@@ -41,8 +43,11 @@ export class Paster {
             const focused = global.display.focus_window === target;
             // With Shift still down, Ctrl+V would arrive as Ctrl+Shift+V.
             const held = global.get_pointer()[2] & HELD;
+            // Until the item really is on the clipboard, the keys would paste whatever was there before.
+            const taken = global.display.get_selection().get_mimetypes(Meta.SelectionType.SELECTION_CLIPBOARD).includes(OWN);
             let result = null;
-            if (focused && !held) result = 'ok';
+            if (focused && !held && taken) result = 'ok';
+            else if (!taken && waited > FOCUS_LIMIT) result = 'not-taken';
             else if (!focused && waited > FOCUS_LIMIT) result = 'no-window';
             else if (held && waited > KEYS_LIMIT) result = 'keys-held';
             if (!result) return GLib.SOURCE_CONTINUE;

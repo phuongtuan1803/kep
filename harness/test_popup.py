@@ -81,7 +81,7 @@ def test_large_layout_moves_by_one_and_by_row():
 def test_without_the_extension_it_still_opens_searches_and_copies():
     from app import KEP
     text('không extension'); shut(); subprocess.run(['gsettings', 'set', 'org.gnome.shell', 'disable-user-extensions', 'true'], check=True); wait(lambda: kep.health() == 'ExtensionOff', 'off')
-    subprocess.run([KEP], check=True); s = kep.until('open', visible='true'); assert 'extension is off' in s['notice'], s
+    subprocess.run([KEP], check=True); s = kep.until('open', visible='true'); assert 'Turn it on' in s['notice'], s
     kep.ask('Pick'); kep.until('closed', visible='false')
     subprocess.run(['gsettings', 'set', 'org.gnome.shell', 'disable-user-extensions', 'false'], check=True); wait(lambda: kep.health() == 'Ok', 'on')
 run(globals())

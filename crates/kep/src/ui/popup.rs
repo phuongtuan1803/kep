@@ -1,8 +1,10 @@
 //! The history window. It is built once and then only shown and hidden.
 
 use super::image_column::{ImageColumn, ImageLayout, full_picture};
+use super::look::{self, ColorMode};
 use super::text_column::TextColumn;
 use crate::clip;
+use crate::config::Config;
 use crate::i18n::{tr, tr1};
 use crate::service::{Health, Service};
 use gtk::{gdk, gio, glib, pango, prelude::*};
@@ -13,14 +15,11 @@ use std::rc::Rc;
 use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum ColorMode { Light, Dark, System }
-#[derive(Clone, Copy, Debug, PartialEq)]
 enum Column { Texts, Images }
 
 const WIDTH: i32 = 940;
 const HEIGHT: i32 = 600;
 const PREVIEW_CHARS: usize = 20_000;
-const DESKTOP: &str = "org.gnome.desktop.interface";
 
 pub struct Popup {
     window: gtk::Window,
@@ -42,15 +41,17 @@ pub struct Popup {
     warm: Cell<bool>,
     complete: Cell<bool>,
     picked: Cell<bool>,
+    opened: Cell<u32>,
     deleted: Cell<Option<i64>>,
     /// Things to say once, until the popup closes.
     told: RefCell<Option<String>>,
     color: Cell<ColorMode>,
     desktop: Option<gio::Settings>,
+    open_settings: RefCell<Option<Rc<dyn Fn()>>>,
 }
 
 impl Popup {
-    pub fn new(app: &gtk::Application, service: Rc<Service>) -> Rc<Self> {
+    pub fn new(app: &gtk::Application, service: Rc<Service>, config: &Rc<Config>) -> Rc<Self> {
         let css = gtk::CssProvider::new();
         css.load_from_string(include_str!("style.css"));
         if let Some(d) = gdk::Display::default() { gtk::style_context_add_provider_for_display(&d, &css, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION) }
@@ -88,22 +89,28 @@ impl Popup {
             }
             let count = gtk::Label::builder().hexpand(true).xalign(1.0).css_classes(["age"]).build();
             foot.append(&count);
+            let gear = gtk::Button::builder().icon_name("emblem-system-symbolic").tooltip_text(tr("Settings (Ctrl+,)")).focusable(false).css_classes(["gear"]).build();
+            gear.update_property(&[gtk::accessible::Property::Label(tr("Settings"))]);
+            let w = weak.clone();
+            gear.connect_clicked(move |_| if let Some(me) = w.upgrade() { me.settings() });
+            foot.append(&gear);
 
             let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
             root.append(&search); root.append(&notice); root.append(&middle); root.append(&foot);
             let window = gtk::Window::builder().application(app).title("Kep").decorated(false).resizable(false)
                 .default_width(WIDTH).default_height(HEIGHT).hide_on_close(true).child(&root).css_classes(["kep"]).build();
             window.set_size_request(WIDTH, HEIGHT);
-            let known = gio::SettingsSchemaSource::default().and_then(|s| s.lookup(DESKTOP, true)).is_some();
             Popup {
                 window, service, entry, columns, texts, images, notice, notice_text, undo, empty, preview, preview_text, preview_picture, count,
                 left: RefCell::default(), right: RefCell::default(), column: Cell::new(Column::Texts), at: Cell::new((0, 0)),
-                composing: Cell::new(false), warm: Cell::new(false), complete: Cell::new(false), picked: Cell::new(false), deleted: Cell::new(None), told: RefCell::default(),
-                color: Cell::new(ColorMode::System), desktop: known.then(|| gio::Settings::new(DESKTOP)),
+                composing: Cell::new(false), warm: Cell::new(false), complete: Cell::new(false), picked: Cell::new(false), opened: Cell::new(0), deleted: Cell::new(None), told: RefCell::default(),
+                color: Cell::new(ColorMode::System), desktop: look::desktop(), open_settings: RefCell::default(),
             }
         });
         me.connect();
-        me.set_look(ColorMode::System, ImageLayout::Grid);
+        me.set_look(config.color(), config.images());
+        let (w, c) = (Rc::downgrade(&me), config.clone());
+        config.on_change(move |key| if matches!(key, "color" | "image-column") && let Some(me) = w.upgrade() { me.set_look(c.color(), c.images()) });
         me
     }
 
@@ -115,7 +122,7 @@ impl Popup {
         let w = Rc::downgrade(self);
         self.entry.connect_preedit_changed(move |_, text| if let Some(me) = w.upgrade() { me.composing.set(!text.is_empty()) });
         let w = Rc::downgrade(self);
-        self.undo.connect_clicked(move |_| if let Some(me) = w.upgrade() { me.undo_delete() });
+        self.undo.connect_clicked(move |_| if let Some(me) = w.upgrade() { me.remedy() });
         let w = Rc::downgrade(self);
         self.window.connect_is_active_notify(move |win| if !win.is_active() && win.is_visible() && let Some(me) = w.upgrade() { me.hide() });
         let keys = gtk::EventControllerKey::new();
@@ -129,12 +136,6 @@ impl Popup {
             let w = Rc::downgrade(self);
             d.connect_changed(Some("color-scheme"), move |_, _| if let Some(me) = w.upgrade() { me.apply_color() });
         }
-        let w = Rc::downgrade(self);
-        glib::timeout_add_seconds_local(30, move || {
-            let Some(me) = w.upgrade() else { return glib::ControlFlow::Break };
-            if me.window.is_visible() { me.refresh_ages() }
-            glib::ControlFlow::Continue
-        });
     }
 
     pub fn set_look(self: &Rc<Self>, color: ColorMode, images: ImageLayout) {
@@ -147,14 +148,14 @@ impl Popup {
         self.images.set_layout(images);
     }
 
-    fn apply_color(&self) {
-        let dark = match self.color.get() {
-            ColorMode::Light => false,
-            ColorMode::Dark => true,
-            ColorMode::System => self.desktop.as_ref().is_some_and(|d| d.string("color-scheme") == "prefer-dark"),
-        };
-        self.window.remove_css_class(if dark { "light" } else { "dark" });
-        self.window.add_css_class(if dark { "dark" } else { "light" });
+    fn apply_color(&self) { look::apply(&self.window, self.color.get(), self.desktop.as_ref()) }
+
+    pub fn on_settings(&self, f: impl Fn() + 'static) { self.open_settings.replace(Some(Rc::new(f))); }
+
+    fn settings(self: &Rc<Self>) {
+        self.hide();
+        let open = self.open_settings.borrow().clone();
+        if let Some(open) = open { open() }
     }
 
     /// Does the slow first-time work of drawing before anyone waits for it: the graphics setup, fonts, icons and shaders.
@@ -211,6 +212,14 @@ impl Popup {
         self.refresh_ages();
         self.entry.grab_focus();
         self.window.present();
+        let w = Rc::downgrade(self);
+        let opened = self.opened.get() + 1;
+        self.opened.set(opened);
+        glib::timeout_add_seconds_local(30, move || {
+            let Some(me) = w.upgrade().filter(|me| me.opened.get() == opened && me.window.is_visible()) else { return glib::ControlFlow::Break };
+            me.refresh_ages();
+            glib::ControlFlow::Continue
+        });
         // What the first frame does not need: the rest of the lists, file sizes and the large picture.
         let me = self.clone();
         glib::timeout_add_local_once(Duration::from_millis(40), move || if me.window.is_visible() { me.complete() });
@@ -351,6 +360,7 @@ impl Popup {
         // A key can come before the lists are complete.
         self.complete();
         let ctrl = mods.contains(gdk::ModifierType::CONTROL_MASK);
+        if ctrl && key == gdk::Key::comma { self.settings(); return glib::Propagation::Stop }
         let shift = mods.contains(gdk::ModifierType::SHIFT_MASK);
         let searching = !self.entry.text().is_empty();
         match key {
@@ -392,6 +402,8 @@ impl Popup {
             me.service.own_write(&content);
             // Taken while the popup still has the focus: Wayland refuses it afterwards.
             clip::put(&content);
+            // The paste request goes another way and must not overtake this.
+            gtk::prelude::WidgetExt::display(&me.window).sync();
             me.service.touch(id);
             me.hide();
             me.service.paste().await;
@@ -431,19 +443,23 @@ impl Popup {
         if self.service.take_skipped_too_large() { self.told.replace(Some(tr("The last copy was over 50 MB and was not saved.").into())); }
     }
 
+    /// The button in the notice does what the notice is about.
+    fn remedy(self: &Rc<Self>) {
+        if self.deleted.get().is_some() { return self.undo_delete() }
+        if self.service.health() == Health::Paused { self.service.set_paused(false) } else { self.settings() }
+    }
+
     fn update_notice(&self) {
-        let problem = match self.service.health() {
-            Health::Ok => None,
-            Health::Paused => Some(tr("Paused. New copies are not saved.").to_string()),
-            Health::ExtensionMissing => Some(tr("The Kep extension is not installed. New copies are not saved.").into()),
-            Health::ExtensionOff => Some(tr("The Kep extension is off. New copies are not saved.").into()),
-            Health::WrongVersion { .. } => Some(tr("Kep was updated. Log out and in again to finish.").into()),
-            Health::DiskFull => Some(tr("The disk is full. New copies are not saved.").into()),
-            Health::StoreFailed(why) => Some(tr1("The history cannot be used: {}", why)),
-        };
+        let health = self.service.health();
+        let problem = problem(&health);
         let deleted = self.deleted.get().map(|_| tr("Item deleted").to_string());
-        self.undo.set_visible(deleted.is_some());
-        let text = deleted.or_else(|| self.told.borrow().clone()).or(problem);
+        let told = self.told.borrow().clone();
+        let button = if deleted.is_some() { Some(tr("Undo")) } else if told.is_some() { None } else {
+            match health { Health::Paused => Some(tr("Resume")), Health::ExtensionOff => Some(tr("Settings")), _ => None }
+        };
+        self.undo.set_visible(button.is_some());
+        self.undo.set_label(button.unwrap_or_default());
+        let text = deleted.or(told).or(problem);
         self.notice.set_visible(text.is_some());
         self.notice_text.set_text(&text.unwrap_or_default());
     }
@@ -467,4 +483,18 @@ impl Popup {
          ("rows", self.texts.row_count().to_string()),
          ("dark", self.window.has_css_class("dark").to_string())].map(|(k, v)| (k.to_string(), v)).to_vec()
     }
+}
+
+/// What is wrong and what to do about it.
+pub fn problem(h: &Health) -> Option<String> {
+    Some(match h {
+        Health::Ok => return None,
+        Health::Paused => tr("Paused. New copies are not saved.").into(),
+        Health::ExtensionMissing => tr("New copies are not saved, because GNOME has not loaded the Kep extension. Log out and in once. If that does not help, install Kep again.").into(),
+        Health::ExtensionOff => tr("Kep is off. New copies are not saved. Turn it on in the settings.").into(),
+        Health::Unsupported => tr("This version of GNOME is not supported yet. New copies are not saved. Look for an update of Kep.").into(),
+        Health::WrongVersion { .. } => tr("Kep was updated. Log out and in again to finish.").into(),
+        Health::DiskFull => tr("The disk is full. New copies are not saved. Free some space, then copy again.").into(),
+        Health::StoreFailed(why) => tr1("The history cannot be used: {}", why),
+    })
 }

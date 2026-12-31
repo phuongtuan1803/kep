@@ -7,10 +7,12 @@ rm -rf "$OUT"; mkdir -p -m700 "$OUT"/{home,rt,cfg,data/gnome-shell/extensions,ca
 E=$OUT/data/gnome-shell/extensions/kep@kep.github.io
 cp -r "${KEP_EXT:-$S/extension}" "$E"; cp "$S/harness/testing.js" "$E/"; glib-compile-schemas "$E/schemas"
 export HOME=$OUT/home XDG_RUNTIME_DIR=$OUT/rt XDG_CONFIG_HOME=$OUT/cfg XDG_DATA_HOME=$OUT/data XDG_CACHE_HOME=$OUT/cache \
-  XDG_STATE_HOME=$OUT/state GSETTINGS_BACKEND=keyfile KEP_TEST=1 KEP_INSIDE=1 GIO_USE_VFS=local
-unset DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS GNOME_SETUP_DISPLAY XAUTHORITY
+  XDG_STATE_HOME=$OUT/state KEP_TEST=1 KEP_INSIDE=1 GIO_USE_VFS=local
+# Settings go through a private dconf in $XDG_CONFIG_HOME, started on the private bus.
+unset GSETTINGS_BACKEND DCONF_PROFILE DISPLAY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS GNOME_SETUP_DISPLAY XAUTHORITY
 exec timeout "${LIMIT:-100}" dbus-run-session -- bash -c '
 gsettings set org.gnome.shell enabled-extensions "[\"kep@kep.github.io\"]"
+gsettings --schemadir "$XDG_DATA_HOME/gnome-shell/extensions/kep@kep.github.io/schemas" set org.gnome.shell.extensions.kep turned-on true
 gsettings set org.gnome.shell welcome-dialog-last-shown-version 99
 gsettings set org.gnome.shell.keybindings toggle-message-tray "[\"<Super>m\"]"
 gnome-shell --headless --wayland --no-x11 --wayland-display=wl-kep --virtual-monitor 1920x1080 >"$OUT/shell.log" 2>&1 & P=$!

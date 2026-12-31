@@ -210,6 +210,8 @@ impl Store {
         self.remove(if keep_pinned { "pinned=0 OR deleted=1" } else { "1" })
     }
 
+    pub fn set_limits(&mut self, limits: Limits) -> Result<()> { self.limits = limits; self.enforce_limits(-1) }
+
     /// The oldest unpinned items go first. The item just added always stays.
     fn enforce_limits(&mut self, newest: i64) -> Result<()> {
         let mut q = self.db.prepare_cached("SELECT id,size,pinned FROM items WHERE deleted=0 ORDER BY seq")?;
@@ -274,6 +276,16 @@ fn remove_if_there(p: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_smaller_limit_removes_the_oldest_at_once_but_not_pinned_ones() {
+        let d = tempfile::tempdir().unwrap();
+        let mut s = open(d.path(), Limits::default());
+        let ids: Vec<i64> = (0..5).map(|n| s.add(&text(&format!("t{n}")), None, n).unwrap()).collect();
+        s.set_pinned(ids[0], true).unwrap();
+        s.set_limits(Limits { items: 2, ..Limits::default() }).unwrap();
+        let left: Vec<i64> = s.items().unwrap().iter().map(|i| i.id).collect();
+        assert_eq!(left, [ids[0], ids[4]]);
+    }
     use crate::content::{HTML, TEXT};
     use crate::thumb::tests::png;
     use std::os::unix::fs::PermissionsExt;

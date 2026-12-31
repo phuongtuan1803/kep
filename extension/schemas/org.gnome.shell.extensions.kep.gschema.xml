@@ -9,5 +9,33 @@
       <default>['org.gnome.Terminal', 'org.gnome.Ptyxis', 'org.gnome.Console', 'kitty', 'Alacritty', 'com.mitchellh.ghostty', 'org.wezfurlong.wezterm', 'foot', 'org.kde.konsole', 'xterm']</default>
       <summary>App ids that paste with Ctrl+Shift+V</summary>
     </key>
+    <key name="color" type="s">
+      <choices><choice value="system"/><choice value="light"/><choice value="dark"/></choices>
+      <default>'system'</default>
+      <summary>Colour of the history window</summary>
+    </key>
+    <key name="image-column" type="s">
+      <choices><choice value="grid"/><choice value="large"/></choices>
+      <default>'grid'</default>
+      <summary>Even grid, or one large selected image</summary>
+    </key>
+    <key name="max-items" type="u">
+      <range min="50" max="50000"/>
+      <default>5000</default>
+      <summary>The oldest items beyond this number are removed</summary>
+    </key>
+    <key name="max-megabytes" type="u">
+      <range min="50" max="100000"/>
+      <default>1000</default>
+      <summary>The oldest items beyond this total size are removed</summary>
+    </key>
+    <key name="turned-on" type="b">
+      <default>false</default>
+      <summary>Kep has been set up and not turned off since</summary>
+    </key>
+    <key name="taken-shortcuts" type="a(ssssmss)">
+      <default>[]</default>
+      <summary>Shortcuts changed by Kep: schema folder, schema, path, key, earlier value if one was set, value set by Kep</summary>
+    </key>
   </schema>
 </schemalist>

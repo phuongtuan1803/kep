@@ -75,3 +75,54 @@ window.kep { border-radius: 14px; font-size: 14px; }
 .kep.light .foot { background: #f6f6f6; }
 .kep .foot .key { font-weight: 600; margin-right: 4px; }
 .kep .foot .does { opacity: .72; margin-right: 22px; }
+
+.kep .foot .gear { background: none; border: none; box-shadow: none; padding: 4px; margin-left: 12px; min-height: 0; min-width: 0; color: inherit; opacity: .7; -gtk-icon-size: 16px; }
+.kep .foot .gear:hover { opacity: 1; }
+
+/* Settings and first start */
+.panel.dark { background: #1a1a1a; }
+.panel headerbar { background: none; color: inherit; border: none; box-shadow: none; }
+.panel .body { padding: 4px 28px 26px 28px; }
+.panel .headline { font-size: 23px; font-weight: 700; margin-bottom: 10px; }
+.panel .say { line-height: 1.4; margin-bottom: 12px; }
+.panel .name { font-weight: 600; }
+.panel .hint { font-size: 13px; opacity: .72; line-height: 1.35; }
+.panel .row { padding: 10px 0; border-spacing: 18px; }
+.panel .change { border-spacing: 10px; }
+.panel .change image { margin-top: 3px; }
+.panel .change { margin-top: 2px; }
+.panel .change .say { margin-bottom: 8px; }
+.panel .change:first-child { margin-top: 8px; }
+.panel.light .change image { color: #0f6e56; }
+.panel.dark .change image { color: #6fd3b5; }
+.panel .acts { border-spacing: 10px; margin-top: 18px; }
+.panel .answer { border-spacing: 10px; padding: 12px 14px; border-radius: 8px; margin-bottom: 8px; }
+.panel.light .answer { background: #f3f3f3; }
+.panel.dark .answer { background: #262626; }
+.panel .state { padding: 12px 14px; border-radius: 8px; margin-bottom: 8px; line-height: 1.35; }
+.panel.light .state { background: #fdf0d5; color: #4a3200; }
+.panel.dark .state { background: #3a2d10; color: #ffe2a8; }
+.panel button.act, .panel .choice button { background: none; box-shadow: none; border: none; border-radius: 8px; padding: 7px 14px; min-height: 20px; color: inherit; font-weight: 500; }
+.panel.light button.plain, .panel.light .choice button { background: #ececec; }
+.panel.dark button.plain, .panel.dark .choice button { background: #303030; }
+.panel.light button.plain:hover { background: #e0e0e0; }
+.panel.dark button.plain:hover { background: #3b3b3b; }
+.panel .choice button { border-radius: 0; }
+.panel .choice button:first-child { border-radius: 8px 0 0 8px; }
+.panel .choice button:last-child { border-radius: 0 8px 8px 0; }
+.panel.light button.main, .panel.light .choice button:checked { background: #0f6e56; color: #ffffff; }
+.panel.dark button.main, .panel.dark .choice button:checked { background: #ffffff; color: #111111; }
+.panel button.danger { background: #b3261e; color: #ffffff; }
+.panel button:disabled { opacity: .5; }
+.panel button:focus-visible, .panel switch:focus-visible, .panel spinbutton:focus-within, .panel checkbutton:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.panel.dark windowcontrols button, .panel.dark windowcontrols button image { color: #f4f4f4; }
+.panel.dark windowcontrols button image { background: #303030; }
+.panel spinbutton { border: none; box-shadow: none; border-radius: 8px; color: inherit; }
+.panel.light spinbutton { background: #ececec; }
+.panel.dark spinbutton { background: #303030; }
+.panel spinbutton button { background: none; border: none; box-shadow: none; color: inherit; }
+.panel spinbutton text { background: none; color: inherit; caret-color: currentColor; }
+.panel.light switch:checked, .panel.light checkbutton check:checked { background: #0f6e56; }
+.panel.dark switch { background: #4a4a4a; }
+.panel.dark switch:checked { background: #6fd3b5; }
+.panel.dark checkbutton check { background: #303030; border: 1px solid #777777; color: #ffffff; }

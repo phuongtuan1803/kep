@@ -57,17 +57,8 @@ msgstr "Hoàn tác"
 msgid "Paused. New copies are not saved."
 msgstr "Đang tạm dừng. Nội dung copy mới không được lưu."
 
-msgid "The Kep extension is not installed. New copies are not saved."
-msgstr "Chưa cài extension của Kep. Nội dung copy mới không được lưu."
-
-msgid "The Kep extension is off. New copies are not saved."
-msgstr "Extension của Kep đang tắt. Nội dung copy mới không được lưu."
-
 msgid "Kep was updated. Log out and in again to finish."
 msgstr "Kep đã được cập nhật. Hãy đăng xuất rồi đăng nhập lại để hoàn tất."
-
-msgid "The disk is full. New copies are not saved."
-msgstr "Ổ đĩa đã đầy. Nội dung copy mới không được lưu."
 
 msgid "The history cannot be used: {}"
 msgstr "Không dùng được lịch sử: {}"
@@ -83,3 +74,183 @@ msgstr "Sẵn sàng để dán"
 
 msgid "The item is on the clipboard. Press Ctrl+V where you want it."
 msgstr "Nội dung đã nằm trong clipboard. Nhấn Ctrl+V ở nơi bạn muốn dán."
+
+msgid "Resume"
+msgstr "Ghi tiếp"
+
+msgid "Settings"
+msgstr "Cài đặt"
+
+msgid "Settings (Ctrl+,)"
+msgstr "Cài đặt (Ctrl+,)"
+
+msgid "New copies are not saved, because GNOME has not loaded the Kep extension. Log out and in once. If that does not help, install Kep again."
+msgstr "Nội dung copy mới không được lưu vì GNOME chưa nạp extension của Kep. Hãy đăng xuất rồi đăng nhập lại một lần. Nếu vẫn không được, hãy cài lại Kep."
+
+msgid "Kep is off. New copies are not saved. Turn it on in the settings."
+msgstr "Kep đang tắt. Nội dung copy mới không được lưu. Hãy bật lại trong phần cài đặt."
+
+msgid "This version of GNOME is not supported yet. New copies are not saved. Look for an update of Kep."
+msgstr "Kep chưa hỗ trợ phiên bản GNOME này. Nội dung copy mới không được lưu. Hãy tìm bản cập nhật của Kep."
+
+msgid "The disk is full. New copies are not saved. Free some space, then copy again."
+msgstr "Ổ đĩa đã đầy. Nội dung copy mới không được lưu. Hãy giải phóng dung lượng rồi copy lại."
+
+msgid "The history stays on this computer and is not encrypted. Kep never connects to the internet. Passwords are left out when your password manager marks them."
+msgstr "Lịch sử chỉ nằm trên máy này và không được mã hoá. Kep không bao giờ kết nối internet. Mật khẩu được bỏ qua khi trình quản lý mật khẩu của bạn có đánh dấu."
+
+msgid "Everything you copied, one shortcut away"
+msgstr "Mọi thứ bạn đã copy, chỉ cách một phím tắt"
+
+msgid "Press {} to see your copied texts, images and files, and paste any of them."
+msgstr "Nhấn {} để xem lại chữ, ảnh và file đã copy, rồi dán bất kỳ mục nào."
+
+msgid "Turning Kep on makes these changes:"
+msgstr "Khi bật, Kep sẽ thay đổi:"
+
+msgid "Kep starts when you log in."
+msgstr "Kep tự chạy khi bạn đăng nhập."
+
+msgid "{} opens the history."
+msgstr "{} mở lịch sử."
+
+msgid "“{}” loses this shortcut"
+msgstr "“{}” không còn dùng phím tắt này"
+
+msgid " and keeps {}"
+msgstr " và vẫn giữ {}"
+
+msgid "GNOME extensions are switched off now. They are switched on again, including others you have installed."
+msgstr "Extension của GNOME hiện đang tắt. Chúng sẽ được bật lại, gồm cả những extension khác bạn đã cài."
+
+msgid "Turning Kep off in the settings gives the shortcuts back."
+msgstr "Khi tắt Kep trong phần cài đặt, các phím tắt được trả lại như cũ."
+
+msgid "Not now"
+msgstr "Để sau"
+
+msgid "Turn on"
+msgstr "Bật"
+
+msgid "Turn on…"
+msgstr "Bật…"
+
+msgid "Turn off"
+msgstr "Tắt"
+
+msgid "Kep is on"
+msgstr "Kep đã bật"
+
+msgid "Copy something, then press {}."
+msgstr "Hãy copy một nội dung, rồi nhấn {}."
+
+msgid "One last step"
+msgstr "Còn một bước cuối"
+
+msgid "Log out and in once, so that GNOME loads the extension. After that, press {}."
+msgstr "Đăng xuất rồi đăng nhập lại một lần để GNOME nạp extension. Sau đó nhấn {}."
+
+msgid "Kep cannot start"
+msgstr "Kep chưa chạy được"
+
+msgid "Close"
+msgstr "Đóng"
+
+msgid "Kep settings"
+msgstr "Cài đặt Kep"
+
+msgid "Colour"
+msgstr "Màu"
+
+msgid "Like the system"
+msgstr "Theo hệ thống"
+
+msgid "Light"
+msgstr "Sáng"
+
+msgid "Dark"
+msgstr "Tối"
+
+msgid "Images"
+msgstr "Ảnh"
+
+msgid "Even grid"
+msgstr "Lưới đều"
+
+msgid "One large"
+msgstr "Ảnh lớn"
+
+msgid "Most items to keep"
+msgstr "Số mục tối đa"
+
+msgid "The oldest go first. Pinned items stay."
+msgstr "Mục cũ nhất bị xoá trước. Mục đã ghim được giữ lại."
+
+msgid "Most space to use, in MB"
+msgstr "Dung lượng tối đa (MB)"
+
+msgid "Pause"
+msgstr "Tạm dừng"
+
+msgid "New copies are not saved until you resume or log in again."
+msgstr "Nội dung copy mới không được lưu cho đến khi bạn ghi tiếp hoặc đăng nhập lại."
+
+msgid "Kep"
+msgstr "Kep"
+
+msgid "Do this before you uninstall Kep: it gives the shortcuts back."
+msgstr "Hãy tắt trước khi gỡ cài đặt Kep để trả lại các phím tắt."
+
+msgid "Kep is off. New copies are not saved."
+msgstr "Kep đang tắt. Nội dung copy mới không được lưu."
+
+msgid "Use it anyway"
+msgstr "Vẫn dùng phím này"
+
+msgid "Shortcut"
+msgstr "Phím tắt"
+
+msgid "Click, then press the new keys."
+msgstr "Bấm vào đây, rồi nhấn phím mới."
+
+msgid "Press the keys…"
+msgstr "Nhấn phím mới…"
+
+msgid "Use a combination with Super, Ctrl or Alt."
+msgstr "Hãy dùng tổ hợp có Super, Ctrl hoặc Alt."
+
+msgid "Ctrl+V has to stay free for pasting."
+msgstr "Ctrl+V phải để dành cho việc dán."
+
+msgid "Clear…"
+msgstr "Xoá…"
+
+msgid "Clear the history"
+msgstr "Xoá lịch sử"
+
+msgid "Also delete pinned items"
+msgstr "Xoá cả mục đã ghim"
+
+msgid "Cancel"
+msgstr "Huỷ"
+
+msgid "Delete"
+msgstr "Xoá"
+
+msgid "Delete 1 item? This cannot be undone."
+msgstr "Xoá 1 mục? Không thể hoàn tác."
+
+msgid "Delete {} items? This cannot be undone."
+msgstr "Xoá {} mục? Không thể hoàn tác."
+
+msgid "Notification list"
+msgstr "Danh sách thông báo"
+
+msgid "There is nothing to delete."
+msgstr "Không có gì để xoá."
+
+msgid "Nothing was pasted"
+msgstr "Chưa dán được"
+
+msgid "The item could not be put on the clipboard. Open the history and pick it again."
+msgstr "Không đưa được nội dung vào clipboard. Hãy mở lịch sử và chọn lại."

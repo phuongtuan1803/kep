@@ -7,7 +7,7 @@ def shut():
     if kep.state()['visible'] == 'true': press(ESC)
     kep.until('closed', visible='false'); wait(lambda: focus() == 'target', 'focus back')
 # Wayland takes a copy only after a newer key press than the last one, as with a real Ctrl+C.
-def copy(preview=None, **k): shut(); press(SHIFT); client.state(); client.do(reset=1); client.copy(**k); wait(lambda: kep.items() and (preview is None or kep.previews()[0] == preview), 'recorded'); time.sleep(.25)
+def copy(preview=None, **k): shut(); client.do(reset=1); press(SHIFT); wait(lambda: 'shift_l' in client.state()['keys'], 'key arrived'); client.do(reset=1); client.copy(**k); wait(lambda: kep.items() and (preview is None or kep.previews()[0] == preview), 'recorded'); time.sleep(.25)
 def got(**want):
     def ok():
         s = client.state(); return s if all((v(s[k]) if callable(v) else s[k] == v) for k, v in want.items()) else None
@@ -49,4 +49,8 @@ def test_enter_twice_pastes_once_and_moves_the_item_up():
 def test_pasting_twenty_times_in_a_row():
     copy('lặp', text='lặp ')
     for n in range(20): kep.open(); press(ENTER); got(text='lặp ' * (n + 1)); kep.until('closed', visible='false')
+def test_alternating_items_never_paste_the_previous_one():
+    copy('A;', text='A;'); copy('B;', text='B;'); want = ''
+    for n in range(40):
+        t = {'A;': 'B;', 'B;': 'A;'}[kep.previews()[0]]; kep.open(); press(DOWN); kep.until('second', text=t); press(ENTER); want += t; got(text=want); kep.until('closed', visible='false'); wait(lambda: kep.previews()[0] == t, 'moved up')
 run(globals())

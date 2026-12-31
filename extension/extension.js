@@ -21,6 +21,7 @@ const XML = `<node><interface name="${IFACE}">
 <method name="Current"><arg type="t" direction="out"/><arg type="as" direction="out"/><arg type="s" direction="out"/><arg type="b" direction="out"/></method>
 <method name="WindowReady"/>
 <method name="Paste"><arg type="s" direction="out"/></method>
+<method name="Capture"><arg type="b" direction="in"/></method>
 <property name="Version" type="u" access="read"/>
 </interface></node>`;
 const DBUS = ['org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus'];
@@ -28,10 +29,12 @@ const DBUS = ['org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.
 export default class KepExtension extends Extension {
     enable() {
         this.requestedAt = 0;
+        this._capture = 0;
         this._app = null;
         this._appPid = 0;
+        this._starts = [];
         this._watch = Gio.bus_watch_name(Gio.BusType.SESSION, APP, Gio.BusNameWatcherFlags.NONE,
-            (_c, _n, owner) => this._appAppeared(owner), () => { this._app = null; this._appPid = 0; });
+            (_c, _n, owner) => this._appAppeared(owner), () => this._appVanished());
         this._clipboard = new ClipboardWatcher((...change) =>
             this._emit('ClipboardChanged', new GLib.Variant('(tassb)', change)));
         const settings = this.getSettings();
@@ -50,6 +53,7 @@ export default class KepExtension extends Extension {
 
     // GNOME calls this on every screen lock too, so it must not undo anything the user has set up.
     disable() {
+        this._endCapture();
         Main.wm.removeKeybinding('open-history');
         this._testing?.destroy();
         this._placer.destroy();
@@ -90,6 +94,24 @@ export default class KepExtension extends Extension {
         if (this._allowed(invocation)) this._paster.paste(result => invocation.return_value(new GLib.Variant('(s)', [result])));
     }
 
+    // While the settings wait for a new shortcut, GNOME's own shortcuts reach the settings window too.
+    CaptureAsync([on], invocation) {
+        if (!this._allowed(invocation)) return;
+        this._endCapture();
+        if (on) {
+            this._filter = global.window_manager.connect('filter-keybinding', () => true);
+            this._capture = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 10, () => { this._endCapture(); return GLib.SOURCE_REMOVE; });
+        }
+        invocation.return_value(null);
+    }
+
+    _endCapture() {
+        if (!this._capture) return;
+        GLib.source_remove(this._capture);
+        this._capture = 0;
+        global.window_manager.disconnect(this._filter);
+    }
+
     _expectPopup() {
         this._paster.remember(this._appPid);
         this._placer.expect(this._appPid);
@@ -100,15 +122,32 @@ export default class KepExtension extends Extension {
         if (this._app) { this._emitShow(); return; }
         // Not running: start it, and show the popup as soon as it answers.
         this._showWhenReady = true;
-        Gio.DBus.session.call(...DBUS, 'StartServiceByName', new GLib.Variant('(su)', [APP, 0]), null,
-            Gio.DBusCallFlags.NONE, -1, null, (c, r) => {
-                try { c.call_finish(r); } catch (e) { this._showWhenReady = false; console.warn(`Kep: ${e.message}`); }
-            });
+        this._startApp();
     }
 
     _emitShow() {
         this._expectPopup();
         this._emit('ShowRequested', new GLib.Variant('(x)', [this.requestedAt]));
+    }
+
+    // Also called at login, when the app has not started yet. Without the app nothing is recorded, so it is started
+    // again if it ever stops, but not for ever if it cannot run.
+    _appVanished() {
+        this._endCapture();
+        this._app = null;
+        this._appPid = 0;
+        const now = GLib.get_monotonic_time();
+        this._starts = this._starts.filter(t => now - t < 60e6);
+        if (this._starts.length >= 3) { console.warn('Kep: the app keeps stopping, not starting it again'); return; }
+        this._starts.push(now);
+        this._startApp();
+    }
+
+    _startApp() {
+        Gio.DBus.session.call(...DBUS, 'StartServiceByName', new GLib.Variant('(su)', [APP, 0]), null,
+            Gio.DBusCallFlags.NONE, -1, null, (c, r) => {
+                try { c.call_finish(r); } catch (e) { this._showWhenReady = false; console.warn(`Kep: ${e.message}`); }
+            });
     }
 
     _appAppeared(owner) {

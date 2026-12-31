@@ -19,7 +19,7 @@ const UNDO: Duration = Duration::from_secs(6);
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Health {
-    Ok, Paused, ExtensionMissing, ExtensionOff, WrongVersion { app: u32, ext: u32 }, DiskFull,
+    Ok, Paused, ExtensionMissing, ExtensionOff, Unsupported, WrongVersion { app: u32, ext: u32 }, DiskFull,
     /// The history cannot be opened. The text says why.
     StoreFailed(String),
 }
@@ -49,8 +49,7 @@ pub struct Service {
 }
 
 impl Service {
-    pub fn start(bus: &gio::DBusConnection) -> Rc<Service> {
-        let limits = Limits::default();
+    pub fn start(bus: &gio::DBusConnection, limits: Limits) -> Rc<Service> {
         let (jobs, updates) = start_worker(data_dir(), limits);
         let service = Rc::new_cyclic(|me: &Weak<Service>| {
             let me = me.clone();
@@ -87,12 +86,15 @@ impl Service {
         match *self.presence.borrow() {
             Presence::Missing => return Health::ExtensionMissing,
             Presence::Off => return Health::ExtensionOff,
+            Presence::Unsupported => return Health::Unsupported,
             Presence::WrongVersion(ext) => return Health::WrongVersion { app, ext },
             Presence::Here => {}
         }
         if let Some(h) = &*self.trouble.borrow() { return h.clone() }
         if self.paused.get() { Health::Paused } else { Health::Ok }
     }
+
+    pub fn is_paused(&self) -> bool { self.paused.get() }
 
     pub fn set_paused(&self, paused: bool) {
         self.paused.set(paused);
@@ -118,6 +120,10 @@ impl Service {
         self.submit(move |s| { s.undo_delete(id)?; Ok(search_text(&s.content(id)?).map(|t| (id, t)).into_iter().collect()) });
     }
 
+    pub fn set_limits(&self, limits: Limits) { self.submit(move |s| s.set_limits(limits).map(|()| vec![])) }
+
+    pub fn clear(&self, keep_pinned: bool) { self.submit(move |s| s.clear(keep_pinned).map(|()| vec![])) }
+
     /// The item moves to the top of its column.
     pub fn touch(&self, id: i64) { self.submit(move |s| s.touch(id, glib::real_time() / 1_000_000).map(|()| vec![])) }
 
@@ -136,14 +142,19 @@ impl Service {
     pub async fn paste(&self) {
         let result = self.link.paste().await;
         if result == PasteResult::Pasted { return }
-        self.last_notice.set(match result { PasteResult::KeysHeld => "keys-held", PasteResult::NoWindow => "no-window", _ => "no-extension" });
+        self.last_notice.set(match result { PasteResult::KeysHeld => "keys-held", PasteResult::NoWindow => "no-window", PasteResult::NotTaken => "not-taken", _ => "no-extension" });
         if let Some(app) = gio::Application::default() {
-            let note = gio::Notification::new(tr("Ready to paste"));
-            note.set_body(Some(tr("The item is on the clipboard. Press Ctrl+V where you want it.")));
+            let (title, body) = if result == PasteResult::NotTaken { (tr("Nothing was pasted"), tr("The item could not be put on the clipboard. Open the history and pick it again.")) }
+                else { (tr("Ready to paste"), tr("The item is on the clipboard. Press Ctrl+V where you want it.")) };
+            let note = gio::Notification::new(title);
+            note.set_body(Some(body));
             app.send_notification(Some("paste"), &note);
         }
     }
     pub fn last_notice(&self) -> &'static str { self.last_notice.get() }
+
+    /// Lets shortcuts that GNOME uses reach our window, for ten seconds at most.
+    pub async fn capture_shortcuts(&self, on: bool) { self.link.capture(on).await }
 
     pub async fn window_ready(&self) { self.link.window_ready().await }
 

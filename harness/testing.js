@@ -8,6 +8,7 @@ const XML = `<node><interface name="io.github.kep.Test1">
 <method name="Key"><arg type="u" direction="in"/><arg type="b" direction="in"/></method>
 <method name="Pointer"><arg type="i" direction="in"/><arg type="i" direction="in"/></method>
 <method name="Click"/>
+<method name="Lock"/>
 <method name="Focus"><arg type="s" direction="out"/></method>
 <method name="Windows"><arg type="s" direction="out"/></method>
 <method name="FirstFrames"><arg type="s" direction="out"/></method>
@@ -42,6 +43,12 @@ export class Testing {
     Click() {
         this._mouse.notify_button(now(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.PRESSED);
         this._mouse.notify_button(now(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED);
+    }
+    // What GNOME does to every extension around a screen lock.
+    Lock() {
+        const ext = this._ext;
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => { ext.disable(); return GLib.SOURCE_REMOVE; });
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 900, () => { ext.enable(); return GLib.SOURCE_REMOVE; });
     }
     Focus() { return global.display.focus_window?.title ?? ''; }
     Windows() {
