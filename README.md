@@ -14,11 +14,10 @@ GNOME 50 on Wayland. Other versions of GNOME are not supported yet, and Kep says
 
 ## Install
 
-1. Build and install the package:
+1. Download the `.deb` file from the [latest release](https://github.com/phuongtuan1803/kep/releases/latest) and install it. It is built for Ubuntu 26.04 on x86-64:
 
    ```bash
-   packaging/build-deb.sh
-   sudo apt install ./target/kep_0.1.1_amd64.deb
+   sudo apt install ./kep_0.1.1_amd64.deb
    ```
 
 2. Log out and in once, so that GNOME finds the extension.
@@ -60,6 +59,8 @@ gsettings --schemadir /usr/share/gnome-shell/extensions/kep@kep.github.io/schema
 Measured in an isolated GNOME session, see [bench](bench/README.md). With 10,000 items, the history was on screen in under 50 ms in 120 of 120 openings after the first one. The first opening after a start took 40 to 78 ms, or 160 to 190 ms when the graphics driver had nothing cached yet.
 
 ## Development
+
+Build the package yourself with `packaging/build-deb.sh`; it lands in `target/`. It needs Rust, `libgtk-4-dev`, `libglib2.0-dev-bin` and `dpkg-dev`.
 
 ```bash
 cargo test
