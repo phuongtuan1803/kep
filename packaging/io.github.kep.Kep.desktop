@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Kep
+Comment=Clipboard history: texts, images and files you copied
+Comment[vi]=Lịch sử clipboard: chữ, ảnh và file bạn đã copy
+Exec=kep
+Icon=io.github.kep.Kep
+Categories=GTK;GNOME;Utility;
+Keywords=clipboard;history;copy;paste;
+Actions=settings;
+StartupNotify=false
+
+[Desktop Action settings]
+Name=Settings
+Name[vi]=Cài đặt
+Exec=kep --settings

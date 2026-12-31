@@ -9,6 +9,7 @@ const XML = `<node><interface name="io.github.kep.Test1">
 <method name="Pointer"><arg type="i" direction="in"/><arg type="i" direction="in"/></method>
 <method name="Click"/>
 <method name="Lock"/>
+<method name="Mark"/>
 <method name="Focus"><arg type="s" direction="out"/></method>
 <method name="Windows"><arg type="s" direction="out"/></method>
 <method name="FirstFrames"><arg type="s" direction="out"/></method>
@@ -50,6 +51,7 @@ export class Testing {
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 50, () => { ext.disable(); return GLib.SOURCE_REMOVE; });
         GLib.timeout_add(GLib.PRIORITY_DEFAULT, 900, () => { ext.enable(); return GLib.SOURCE_REMOVE; });
     }
+    Mark() { this._ext.requestedAt = now(); }
     Focus() { return global.display.focus_window?.title ?? ''; }
     Windows() {
         return JSON.stringify(global.display.list_all_windows().map(w => {

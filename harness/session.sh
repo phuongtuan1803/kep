@@ -1,11 +1,11 @@
 #!/bin/bash
 # Runs a command inside its own headless GNOME Shell: own home, bus, settings and runtime directory.
-# usage: TAG=name session.sh <command...>     KEP_CPU=1 hides the GPU     KEP_EXT=path tests another extension copy
+# usage: TAG=name session.sh <command...>     KEP_CPU=1 hides the GPU     KEP_PKG=path tests an unpacked package
 set -u
 S=$(cd "$(dirname "$0")/.." && pwd); export KEP_SRC=$S OUT=$S/target/session/${TAG:-default}
 rm -rf "$OUT"; mkdir -p -m700 "$OUT"/{home,rt,cfg,data/gnome-shell/extensions,cache,state}
 E=$OUT/data/gnome-shell/extensions/kep@kep.github.io
-cp -r "${KEP_EXT:-$S/extension}" "$E"; cp "$S/harness/testing.js" "$E/"; glib-compile-schemas "$E/schemas"
+if [ -n "${KEP_PKG:-}" ]; then export KEP_BIN=$KEP_PKG/usr/bin/kep; cp -r "$KEP_PKG/usr/share/gnome-shell/extensions/kep@kep.github.io" "$E"; else cp -r "$S/extension" "$E"; fi; cp "$S/harness/testing.js" "$E/"; glib-compile-schemas "$E/schemas"
 export HOME=$OUT/home XDG_RUNTIME_DIR=$OUT/rt XDG_CONFIG_HOME=$OUT/cfg XDG_DATA_HOME=$OUT/data XDG_CACHE_HOME=$OUT/cache \
   XDG_STATE_HOME=$OUT/state KEP_TEST=1 KEP_INSIDE=1 GIO_USE_VFS=local
 # Settings go through a private dconf in $XDG_CONFIG_HOME, started on the private bus.
