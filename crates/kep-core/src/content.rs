@@ -12,6 +12,9 @@ pub const OWN: &str = "application/x-kep-item";
 const TEXT_NAMES: [&str; 5] = [TEXT, "text/plain;charset=UTF-8", "UTF8_STRING", "text/plain", "STRING"];
 const IMAGES: [&str; 5] = ["image/png", "image/webp", "image/jpeg", "image/gif", "image/bmp"];
 
+/// One name for all the ways a program can offer plain text.
+pub(crate) fn format_key(mime: &str) -> &str { if TEXT_NAMES.contains(&mime) { TEXT } else { mime } }
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind { Text, RichText, Link, Code, Color, Image, Files }
 

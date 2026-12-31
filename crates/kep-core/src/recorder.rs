@@ -1,3 +1,130 @@
+//! Decides what to read from the clipboard and what becomes a history item.
+//!
+//! GNOME announces the previous content again around the next copy and when its source closes, and drops marker
+//! formats while doing so. Without the rules here, a password skipped once would be recorded the second time.
+
+use crate::content::{Content, OWN, SECRET, format_key, wanted_formats};
+use std::collections::{HashMap, VecDeque};
+use std::hash::{BuildHasher, Hasher, RandomState};
+
+#[derive(Clone, Debug)]
+pub struct Announcement { pub serial: u64, pub formats: Vec<String>, pub source_app: Option<String> }
+
+#[derive(Debug)]
+pub enum Read { Done(Content), Failed, TooLarge }
+
+#[derive(Debug)]
+pub enum Outcome { Record { content: Content, source_app: Option<String> }, SkippedTooLarge }
+
+type Prints = HashMap<String, [u8; 32]>;
+
+/// The previous clipboard content, as keyed hashes that live only in memory.
+#[derive(Default)]
+struct Previous { prints: Prints, skipped_unread: bool }
+
+enum Slot {
+    Empty,
+    Unknown,
+    Own(Prints),
+    Copy { serial: u64, skip: bool, source_app: Option<String>, read: Option<Read> },
+}
+
+pub struct Recorder {
+    key: [u8; 32],
+    paused: bool,
+    queue: VecDeque<Slot>,
+    previous: Previous,
+    after_empty: bool,
+}
+
+impl Recorder {
+    pub fn new(paused: bool) -> Self {
+        let mut key = [0; 32];
+        // RandomState is seeded by the system; its hash of nothing is a random number.
+        for part in key.chunks_mut(8) { part.copy_from_slice(&RandomState::new().build_hasher().finish().to_ne_bytes()) }
+        Recorder { key, paused, queue: VecDeque::new(), previous: Previous::default(), after_empty: false }
+    }
+
+    pub fn set_paused(&mut self, paused: bool) { self.paused = paused }
+
+    /// Returns the formats to read, in one go, for this serial. Empty means there is nothing to finish.
+    pub fn announce(&mut self, a: Announcement) -> Vec<String> {
+        let offers = |m: &str| a.formats.iter().any(|f| f == m);
+        let wanted = if offers(OWN) { vec![] } else { wanted_formats(&a.formats) };
+        if a.formats.is_empty() {
+            self.queue.push_back(Slot::Empty);
+        } else if !wanted.is_empty() {
+            // Skipped content is still read, so that its repeat can be recognised.
+            let skip = self.paused || offers(SECRET);
+            self.queue.push_back(Slot::Copy { serial: a.serial, skip, source_app: a.source_app, read: None });
+        } else if !offers(OWN) {
+            self.queue.push_back(Slot::Unknown);
+        }
+        let outcomes = self.drain();
+        debug_assert!(outcomes.is_empty(), "only a finished read can produce an outcome");
+        wanted
+    }
+
+    /// Outcomes come in the order of the announcements, whatever order the reads end in.
+    pub fn finish(&mut self, serial: u64, result: Read) -> Vec<Outcome> {
+        for slot in &mut self.queue {
+            if let Slot::Copy { serial: s, read, .. } = slot && *s == serial && read.is_none() {
+                *read = Some(result);
+                break;
+            }
+        }
+        self.drain()
+    }
+
+    /// Call this when Kep itself puts content on the clipboard.
+    pub fn own_write(&mut self, content: &Content) {
+        let prints = self.prints(content);
+        self.queue.push_back(Slot::Own(prints));
+        self.drain();
+    }
+
+    fn drain(&mut self) -> Vec<Outcome> {
+        let mut out = vec![];
+        while let Some(slot) = self.queue.pop_front() {
+            match slot {
+                Slot::Copy { read: None, .. } => { self.queue.push_front(slot); break }
+                Slot::Empty => self.after_empty = true,
+                Slot::Unknown => { self.previous = Previous::default(); self.after_empty = false }
+                Slot::Own(prints) => { self.previous = Previous { prints, skipped_unread: false }; self.after_empty = false }
+                Slot::Copy { skip, source_app, read: Some(read), .. } => out.extend(self.settle(skip, source_app, read)),
+            }
+        }
+        out
+    }
+
+    fn settle(&mut self, skip: bool, source_app: Option<String>, read: Read) -> Option<Outcome> {
+        let restored_unread = std::mem::take(&mut self.after_empty) && self.previous.skipped_unread;
+        let content = match read {
+            Read::Done(c) => c,
+            _ if restored_unread => return None,
+            Read::Failed => { self.previous = Previous { prints: Prints::new(), skipped_unread: skip }; return None }
+            Read::TooLarge => {
+                self.previous = Previous { prints: Prints::new(), skipped_unread: true };
+                return (!skip).then_some(Outcome::SkippedTooLarge);
+            }
+        };
+        let prints = self.prints(&content);
+        if self.is_repeat(&prints) { return None }
+        self.previous = Previous { prints, skipped_unread: false };
+        (!skip && !restored_unread && content.kind().is_some()).then_some(Outcome::Record { content, source_app })
+    }
+
+    /// A repeat may lack formats, but every format it shares with the previous content is the same.
+    fn is_repeat(&self, new: &Prints) -> bool {
+        let mut shared = new.iter().filter_map(|(m, h)| Some((h, self.previous.prints.get(m)?))).peekable();
+        shared.peek().is_some() && shared.all(|(a, b)| a == b)
+    }
+
+    fn prints(&self, c: &Content) -> Prints {
+        c.formats.iter().map(|(m, d)| (format_key(m).to_string(), *blake3::keyed_hash(&self.key, d).as_bytes())).collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
